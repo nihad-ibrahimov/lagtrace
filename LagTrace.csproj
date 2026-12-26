@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <Version>0.8.0</Version>
+    <Authors>Nihad Ibrahimov</Authors>
+    <Description>Investigate Windows app freezes with local performance replays.</Description>
+    <RepositoryUrl>https://github.com/nihad-ibrahimov/lagtrace</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PathMap>$(MSBuildProjectDirectory)=/_/LagTrace</PathMap>
+    <ApplicationIcon Condition="Exists('LagTrace.ico')">LagTrace.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <DebugType>none</DebugType>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Keep one portable EXE. Load assemblies from the runtime's extracted files. -->
+    <IncludeAllContentForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5"/>
+    <Resource Include="LagTrace.ico"/>
+    <InternalsVisibleTo Include="Tests"/>
+    <Compile Remove="tests/**/*.cs"/>
+    <Page Remove="tests/**/*.xaml"/>
+  </ItemGroup>
+</Project>

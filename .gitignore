@@ -1,0 +1,15 @@
+bin/
+obj/
+publish/
+artifacts/
+*.user
+.vs/
+*.tmp
+*.log
+*.exe
+*.pfx
+*.key
+.env*
+history.json
+TestResults/
+*_wpftmp.csproj
