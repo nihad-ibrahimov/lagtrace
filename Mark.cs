@@ -18,6 +18,7 @@ public sealed partial class Engine {
 }
 public partial class MainWindow {
     const int ShortcutId=0x4C54;
+    internal uint ShortcutKey {get;init;}=0x4C;
     [DllImport("user32",SetLastError=true)]static extern bool RegisterHotKey(nint h,int id,uint flags,uint key);
     [DllImport("user32")]static extern bool UnregisterHotKey(nint h,int id);
     HwndSource? hotSource;
@@ -31,7 +32,7 @@ public partial class MainWindow {
             hotSource=HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
             hotSource?.AddHook(HandleShortcut);
         }
-        if(hotSource!=null)registered=RegisterHotKey(hotSource.Handle,ShortcutId,0x4003,0x4C);
+        if(hotSource!=null)registered=RegisterHotKey(hotSource.Handle,ShortcutId,0x4003,ShortcutKey);
     }
     nint HandleShortcut(nint hwnd,int message,nint wparam,nint lparam,ref bool handled) {
         if(registered&&message==0x312&&wparam==ShortcutId) {

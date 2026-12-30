@@ -122,6 +122,10 @@ internal static class Checks
             encoder.Save(stream);
         }
         Render("empty");
+        Click(w.Game);Render("game-empty");
+        Click(Children<Button>(w.Other).First(b=>b.Content as string=="Example"));Render("game");
+        Assert(Children<GamePlot>(w.Other).Any(),"Missing game chart");
+        Click(w.Home);
         Click(w.Why);Render("why-disk");
         Assert(w.Subtitle.Text.Contains("Simulated")&&Children<TextBlock>(w.Other).Any(t=>t.Text.Contains("Disk pressure"))&&
             !Children<Button>(w.Other).Any(b=>b.Content as string=="Export redacted report"),"Unlabeled example or export");
@@ -141,6 +145,9 @@ internal static class Checks
         Assert(w.TitleText.Text.Contains("freeze")&&Children<Chart>(w.Other).Any(),"Why screen");
         Click(Children<Button>(w.Other).First(b=>b.Content as string=="Play"));
         Click(Children<Button>(w.Other).First(b=>b.Content as string=="Peak"));
+        Click(w.Logs);w.UpdateLayout();
+        Click(Children<Button>(w.Other).First(b=>b.Content as string=="Freeze Autopsy"));Render("freeze-desktop");
+        Assert(Children<TextBlock>(w.Other).Any(t=>t.Text=="Freeze Autopsy")&&Children<TextBlock>(w.Other).Any(t=>t.Text=="App responded again"),"autopsy through incidents");
         Click(w.Logs);w.UpdateLayout();
         Click(Children<Button>(w.Other).First(b=>b.Content as string=="App reliability  →"));
         Render("reliability");
@@ -212,11 +219,13 @@ internal static class Checks
         Assert(w.TitleText.Text=="I felt lag","Manual lag review missing");
         Click(w.Settings);w.ClearHistory();Click(w.Home);
         w.Width=880;w.Height=610;w.Accept(samples[^1]);Render("small");
+        Click(w.Game);Render("game-cleared");Assert(!Children<GamePlot>(w.Other).Any(),"Game data after clear");w.GameExample();Render("game-small");Click(w.Home);
         Click(w.Insights);Render("insights-small");Click(w.Home);
         Click(w.Why);Render("small-why");Click(w.Home);
         Click(w.Save);Render("small-replay");Click(w.Compare);Render("small-compare");w.Close();
         Console.WriteLine("UI navigation, pause, save, inspect, compare, clear and resize passed.");
-        var live=new MainWindow(file){ShowActivated=false,ShowInTaskbar=false,Opacity=0};
+        // Reserve Ctrl+Alt+F24 in this isolated test so it can coexist with the installed app.
+        var live=new MainWindow(file){ShortcutKey=0x87,ShowActivated=false,ShowInTaskbar=false,Opacity=0};
         live.Show();
         var check=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3.4)};
         check.Tick+=(_,_)=>{
@@ -239,10 +248,10 @@ internal static class Checks
             Click(live.Pause);
             if(live.Registered) {
                 live.Accept(samples[1] with {At=DateTimeOffset.UtcNow});
-                SendMessageW(new System.Windows.Interop.WindowInteropHelper(live).Handle,0x312,0x4c54,0x4c0003);
+                SendMessageW(new System.Windows.Interop.WindowInteropHelper(live).Handle,0x312,0x4c54,0x870003);
                 live.PendingWrite.GetAwaiter().GetResult();
                 Assert(History.Read(file).Events.Last().Marked,"WM_HOTKEY mark not saved");
-                Console.WriteLine("Registered shortcut and delivered hotkey message to the isolated WPF window.");
+                Console.WriteLine("Registered isolated Ctrl+Alt+F24 and delivered hotkey message to the isolated WPF window.");
             } else Console.WriteLine("Shortcut unavailable. Tested manual button only.");
             Click(live.Pause);
             Assert(!live.Registered,"Paused shortcut retained");
@@ -257,6 +266,10 @@ internal static class Checks
             Assert(ReferenceEquals(toast,live.CurrentAlert),"Duplicate alert");
             live.FinishStall(3.73);
             Assert(live.PendingWrite.Wait(2000),"Final write delayed");
+            live.recorder!.Store.Pending.GetAwaiter().GetResult();
+            Click(live.BlackBox);live.UpdateLayout();
+            Click(Children<Button>(live.Other).First(b=>b.Content as string=="Incident Replay  →"));live.UpdateLayout();
+            Assert(Children<TextBlock>(live.Other).Any(t=>t.Text=="Freeze Autopsy"),"Black Box to Incident Replay");
             var final=History.Read(file);
             Assert(final.Events.Last().Seconds==3.73&&final.Events.Last().Note.SignalCount==3,"Final disk state");
             Click(live.Settings);live.UpdateLayout();

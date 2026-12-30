@@ -9,6 +9,8 @@ public record Frame(DateTimeOffset At, double Cpu, double Memory, double? Disk,
     [System.Text.Json.Serialization.JsonIgnore]
     public nint Window { get; init; }
     [System.Text.Json.Serialization.JsonIgnore]
+    internal long SampleMidpoint { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
     public string[]? Running {get;init;}
     public int Power {get;init;}
     public bool Saver {get;init;}
@@ -60,6 +62,7 @@ public sealed class Sampler : IDisposable
     Dictionary<int,Raw> prev=new(),current=new();
     readonly Dictionary<string,(double cpu,double io)> groups=new(StringComparer.OrdinalIgnoreCase);
 
+    internal Func<GameActivity?>? GameTracking {get;init;}
     public Sampler()
     {
         if(PdhOpenQueryW(0,0,out query)==0) {
@@ -92,7 +95,7 @@ public sealed class Sampler : IDisposable
     double previousEnd,startedMissing;
     Response previousResponse;
     internal double? MissSeconds {get;private set;}
-    internal event Action<double>? MissEnded;
+    internal event Action<double,bool>? MissEnded;
 
     Response Check(nint h,int pid,bool requireFocus) {
         double begin=clock.Elapsed.TotalSeconds;
@@ -104,7 +107,7 @@ public sealed class Sampler : IDisposable
             if(MissSeconds is double elapsed) {
                 // When a blocked send succeeds, its return closely tracks recovery.
                 double recovered=end-begin>.015?end:(previousEnd+begin)/2;
-                MissEnded?.Invoke(continuous&&state==Response.Ready?recovered-startedMissing:elapsed);
+                MissEnded?.Invoke(continuous&&state==Response.Ready?recovered-startedMissing:elapsed,continuous&&state==Response.Ready);
             }
             MissSeconds=null;
         }
@@ -142,6 +145,10 @@ public sealed class Sampler : IDisposable
     {
         var now=DateTimeOffset.UtcNow;
         long stamp=Stopwatch.GetTimestamp();
+        long midpoint=lastStamp+(stamp-lastStamp)/2;
+        var tracking=GameTracking?.Invoke();
+        tracking?.Begin();
+        int interval=tracking?.Bin(lastStamp,stamp)??-1;
         double elapsed=Math.Max(.01,Stopwatch.GetElapsedTime(lastStamp,stamp).TotalSeconds);
         lastStamp=stamp;
         var h=testWindow??GetForegroundWindow();
@@ -187,7 +194,8 @@ public sealed class Sampler : IDisposable
                     name=Path.GetFileNameWithoutExtension(path.ToString());
                 } else name=old.Name;
                 if(pid==id) app=name;
-                if(captureMemory&&K32GetProcessMemoryInfo(handle,processBytes,80)) {
+                bool hasMemory=(captureMemory||tracking!=null)&&K32GetProcessMemoryInfo(handle,processBytes,80);
+                if(captureMemory&&hasMemory) {
                     var mb=processBytes[9]/1048576d;
                     // Order-independent identity changes even if a child process is replaced.
                     long identity=HashCode.Combine(id,created);
@@ -202,8 +210,10 @@ public sealed class Sampler : IDisposable
                 double procCpu=delta>0?100.0*Math.Max(0,pk+pu-old.Ticks)/delta:0;
                 double rate=bytes>=old.Bytes?(bytes.Value-old.Bytes!.Value)/elapsed/1048576:0;
                 groups[name]=(g.cpu+procCpu,g.io+rate);
+                tracking?.Add(id,created,name,procCpu,bytes>=old.Bytes?rate:null,hasMemory?processBytes[2]/1048576d:null);
             } finally { CloseHandle(handle); }
         }
+        tracking?.End(interval,app,mem.load,disk);
         var state=Check(h,pid,testWindow==null);
         double? startup=null;
         if(state==Response.Ready && current.TryGetValue(pid,out var fg) && !fg.SeenForeground) {
@@ -214,7 +224,7 @@ public sealed class Sampler : IDisposable
         (prev,current)=(current,prev);
         var top=TopActivities(groups);
         return new Frame(now,Math.Round(cpu,1),mem.load,disk==null?null:Math.Round(disk.Value,1),app,pid,state,top,startup) {
-            Window=h,Running=groups.Count>0?groups.Keys.ToArray():null,Power=supply.Power,Saver=supply.Saver,Frequency=frequency,
+            SampleMidpoint=midpoint,Window=h,Running=groups.Count>0?groups.Keys.ToArray():null,Power=supply.Power,Saver=supply.Saver,Frequency=frequency,
             Delays=latency,Footprints=captureMemory?sizes.Values.ToArray():null
         };
     }

@@ -27,7 +27,7 @@ public partial class MainWindow {
     }
     void OpenSection(Section kind,Button parent,string title,string caption,bool scroll=true) {
         ReleaseDetails();section=kind;currentPage=parent;
-        foreach(var item in new[]{Home,Logs,Compare,Insights,Settings})Highlight(item,item==parent,true);
+        foreach(var item in new[]{Home,Logs,BlackBox,Compare,Game,Internet,Thermal,Profiles,Insights,Settings})Highlight(item,item==parent,true);
         Actions.Visibility=Overview.Visibility=Visibility.Collapsed;
         Other.Children.Clear();TitleText.Text=title;Subtitle.Text=caption;
         if(scroll)Scroll.ScrollToTop();
@@ -132,19 +132,8 @@ public partial class MainWindow {
         heading.Children.Add(Text(analysis.Summary,18,Ink,true));
         body.Children.Add(heading);
         body.Children.Add(Text(analysis.Scope,12,Slate));
-        if(analysis.Ranked.FirstOrDefault() is {Before:double prior,After:double after} lead) {
-            var bars=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Margin=new(0,13,0,2)};
-            void Level(string caption,double value,Brush color) {
-                var box=new StackPanel();
-                box.Children.Add(Text(caption,12,Slate));
-                box.Children.Add(Text($"{value:0.#}%",20,color,true));
-                bars.Children.Add(box);
-            }
-            Level(lead.Resource+" before  ·  median",prior,Ink);
-            Level("During  ·  peak",lead.Peak,Chart.Colors[2]);
-            Level("After  ·  mean",after,Ink);
-            body.Children.Add(bars);
-        }
+        var autopsy=FreezeAutopsy.Desktop(item,analysis);
+        if(autopsy!=null)DesktopAutopsy(body,autopsy);
         foreach(var finding in analysis.Ranked) {
             var row=new DockPanel{Margin=new(0,10,0,0)};
             var rank=Text(finding.Confidence+" evidence",13,finding.Confidence=="Strong"?Accent:Chart.Colors[2],true);
@@ -152,7 +141,7 @@ public partial class MainWindow {
             var evidence=new StackPanel();
             bool hasLevels=finding==analysis.Ranked[0]&&finding.Before!=null&&finding.After!=null;
             evidence.Children.Add(Text(hasLevels?finding.Context:finding.Evidence,13,Ink));
-            if(finding.Activity!="")evidence.Children.Add(Text(finding.Activity,13,Slate));
+            if(finding.Activity!=""&&(autopsy==null||finding.Activity.Contains("before the first miss")))evidence.Children.Add(Text(finding.Activity,13,Slate));
             row.Children.Add(evidence);
             body.Children.Add(row);
         }

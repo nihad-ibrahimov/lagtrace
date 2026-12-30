@@ -59,7 +59,7 @@ public partial class MainWindow {
         var battery=Exposure.Sum(plugged.Select(p=>p.Sources[2]));
         string PowerRate(Exposure p)=>p.Checks>=300?$"{p.Rate():0.#} stalls/h":$"{p.Checks} / 300 checks";
         Tiles(power,("AC power",PowerRate(ac),Ink),("Battery",PowerRate(battery),Ink));
-        power.Children.Add(Text("Power rates cover all observed apps. Firmware limit events are shown below when available. No direct temperature reading.",13,Slate));
+        power.Children.Add(Text("Power rates cover all observed apps. Firmware limit events are shown below when available. Open Thermal for live sensor readings.",13,Slate));
         var box=Card("Black box","Last seven days   ·   Event times are when Windows logged them. Some errors appear only after restart.");
         var status=Text("Reading Windows events…",14,Slate);
         box.Children.Add(status);

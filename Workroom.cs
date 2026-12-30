@@ -126,6 +126,7 @@ public partial class MainWindow {
         int id=++queryId;
         var local=Card("Local activity","One short sample of active Ethernet and Wi-Fi adapters. Virtual adapters can overlap.");
         var status=Text("Reading adapters…",14);local.Children.Add(status);
+        Item(Card("Internet Detective"),"Where did latency rise?","Compare your gateway and internet over 30 seconds or review a game.","Open",()=>ShowPage(Internet));
         var online=Card("Optional internet test","Resolves example.com and sends five pings to 1.1.1.1. DNS results may be cached. No app or history data is sent.");
         var detail=Text("",14);online.Children.Add(detail);
         var start=Control(online,"Run internet test",()=>{});

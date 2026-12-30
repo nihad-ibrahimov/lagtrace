@@ -75,6 +75,10 @@ internal static class StallIntegration
         };
         app.Run(window);
         if(History.Read(path).Events.Count!=2)throw new Exception("Incorrect persisted event count");
+        var store=new BlackBoxStore(folder,Hardware.Boot);store.Pending.GetAwaiter().GetResult();
+        if(store.Reports.Length!=2||store.Reports.Any(x=>x.Kind!=BoxKind.Stall||x.Recovered==null||
+           !History.Read(path).Events.Any(i=>i.Replay?.First==x.At)))throw new Exception("Black Box live replay association");
+        store.Clear();
         File.Delete(path);Directory.Delete(folder);
         Console.WriteLine("Isolated end-to-end probe passed.");
     }

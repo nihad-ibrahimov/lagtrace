@@ -12,6 +12,12 @@ public partial class MainWindow
         var tools=new DockPanel{Margin=new(0,0,0,13)};
         var statsButton=ActionButton("App reliability  →",()=>ShowStats());
         DockPanel.SetDock(statsButton,Dock.Right);tools.Children.Add(statsButton);
+        var autopsy=ActionButton("Freeze Autopsy",()=>{
+            var latest=engine.Data.Events.LastOrDefault(i=>!i.Manual&&i.Replay!=null);
+            if(latest==null)Example();else ShowWhy(latest);
+        });
+        autopsy.ToolTip="Open the latest recorded stall with a replay, or see a simulated example.";
+        autopsy.Foreground=Accent;autopsy.Margin=new(0,0,9,0);DockPanel.SetDock(autopsy,Dock.Right);tools.Children.Add(autopsy);
         lostLabel=Text("",14,Accent,true);
         tools.Children.Add(lostLabel);
         Other.Children.Add(tools);
@@ -213,14 +219,15 @@ public partial class MainWindow
         software.Children.Add(enable);
         var info=Card("What LagTrace records","Once a second, LagTrace checks whether the foreground window responds within 240 ms. Red marks on the timeline show missed checks. A single miss does not count as a stall.");
         info.Children.Add(Text("The live timeline stays in memory. The last 50 stalls can retain readings from 15 seconds before to 10 seconds after. Local history includes process names, the focused process ID, usage, responsiveness, launch times, software changes and your checkpoint. History covers seven days. Exported reports omit identifiers.",14));
-        info.Children.Add(Text("Insights retains app activity, overlapping apps, power readings, recent lag marks and your fix note for up to seven days. Daily totals without app names last 30 days. System event IDs and GPU usage are read on demand.",13,Slate));
-        info.Children.Add(Text("A/B runs and startup summaries are local for up to seven days. Memory trends and question text stay in this session. Only Run internet test contacts example.com DNS and 1.1.1.1.",13,Slate));
+        info.Children.Add(Text("Insights retains app activity, overlapping apps, power readings, recent lag marks and your fix note for up to seven days. Daily totals without app names last 30 days. Black Box also checks Windows system events when recovering a recording after a restart.",13,Slate));
+        info.Children.Add(Text("A/B runs and startup summaries are local for up to seven days. Memory trends and question text stay in this session. The internet test contacts example.com DNS and 1.1.1.1. Internet Detective and optional Game & ping checks contact your gateway and 1.1.1.1. Game & ping keeps up to 20 completed sessions in memory. Keep on this PC saves them locally, including game names, dates, per-second performance data and names of apps flagged during hitches.",13,Slate));
+        info.Children.Add(Text("Black Box writes the latest 3 minutes of system measurements and available game readings locally. Up to 12 incident recordings with app or game names are kept for 7 days. You can turn recording off in Black Box.",13,Slate));
         var hint=Text("No window titles, screenshots, keystrokes or document contents are recorded. Pause stops new samples. Windows may restrict checks for some apps.",13,Slate);
         hint.Margin=new(0,10,0,0);info.Children.Add(hint);
         var storage=Card("Local history",file);
         if(blocked)storage.Children.Add(Text("The existing file could not be read. It has been left untouched. Clear history to start over.",14,Alert));
         var clear=ActionButton("Clear history…",()=>{
-            if(MessageBox.Show(this,"Delete the saved history, timeline and checkpoint on this PC? This cannot be undone.","Clear history",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            if(MessageBox.Show(this,"Delete saved history, game reports, Black Box recordings, timeline and checkpoint on this PC? This cannot be undone.","Clear history",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             ClearHistory();
         });
         clear.HorizontalAlignment=HorizontalAlignment.Left;clear.Foreground=Alert;
@@ -229,9 +236,10 @@ public partial class MainWindow
     }
     internal void ClearHistory() {
         StopSession();
+        ResetGame();internetExample=null;internetReport=null;internetLabel="";viewingMatch=null;allSessions=false;filterGame=null;
         try {
             PendingWrite.GetAwaiter().GetResult();
-            if(!preview) {File.Delete(file+".tmp");File.Delete(file);}
+            if(!preview) {recorder?.Store.Clear();boxSelected=null;boxExample=false;UpdateBoxNotice();matches.Clear();File.Delete(file+".tmp");File.Delete(file);}
             blocked=writeError=false;engine.Clear();
             scanGeneration++;nextScan=default;
             chosen=null;replay=null;savedNote=null;

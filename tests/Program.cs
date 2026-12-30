@@ -1,8 +1,28 @@
 using LagTrace;
 using Forms=System.Windows.Forms;
+if(args is ["--box-host",var tokenId,var phase]){BlackBoxChecks.Host(Guid.ParseExact(tokenId,"N"),phase);return;}
+if(args is ["--box-child",var boxRoot]){await BlackBoxChecks.Child(boxRoot);return;}
+if(args is ["--box-exit"]){Console.ReadLine();Environment.Exit(unchecked((int)0xC0000005));return;}
+if(args is ["--black-box"]){await BlackBoxChecks.Run();return;}
+if(args is ["--profile-worker"]){ProfileWorker.Serve();return;}
+if(args is ["--game-fps",var name,var parent]){await GameFrames.Serve(name,parent);return;}
+if(args is ["--profile-parent",var targetPath]){await ProfileChecks.Parent(targetPath);return;}
+if(args is ["--profile-sleeper"]){await Task.Delay(90000);return;}
+if(args.FirstOrDefault()=="--profiles"){await ProfileChecks.Run(args.ElementAtOrDefault(1));return;}
+if(args.Contains("--test-game-window")){GameDetectionChecks.TestWindow();return;}
+if(args.Contains("--game-auto")){await GameAutoChecks.Run();return;}
 if(args.Contains("--footprint")){Footprint.Run(args.Contains("--software"));return;}
 if(args.Contains("--bench")){MonitorBench.Run();return;}
 if(args.Contains("--integration")){StallIntegration.Run();return;}
+if(args.Contains("--thermal-device")){using var sensor=new ThermalSensors();for(int i=0;i<3;i++){await Task.Delay(1100);Console.WriteLine(sensor.Read(i));}return;}
+ThermalChecks.Run();
+AutopsyChecks.Run();
+InternetChecks.Run();
+if(args.Contains("--internet-device")){await InternetChecks.Device();return;}
+GameActivityChecks.Run();
+GameChecks.Run();
+if(args.Contains("--activity-device")){await GameChecks.ActivityDevice();return;}
+if(args.Contains("--game-device")){await GameChecks.Device();return;}
 ToolChecks.Run();
 if(args.Contains("--tools")){ToolChecks.Real();return;}
 InsightChecks.Run();
@@ -27,7 +47,7 @@ using(var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(19))) {
         using var precise=new Sampler();
         var tracking=new Engine(new());
         double? recovered=null;
-        precise.MissEnded+=t=>{if(tracking.EndStall(t))recovered=t;};
+        precise.MissEnded+=(t,_)=>{if(tracking.EndStall(t))recovered=t;};
         tracking.Add(await precise.NextAsync(deadline.Token,hwnd));
         var actual=new Stopwatch();
         target.BeginInvoke(()=>{actual.Start();Thread.Sleep(pause);actual.Stop();});
@@ -63,4 +83,7 @@ if(frames.Count(x=>x.State==Response.Timeout)<2 || frames[^1].State!=Response.Re
 var engine=new Engine(new());
 foreach(var f in frames)engine.Add(f);
 if(engine.Data.Events.Count!=1||engine.Stalled||engine.Data.Events[0].Seconds<2)throw new Exception("Stall detection failed");
-Console.WriteLine("Real window: stall and recovery passed.");
+var stall=engine.Data.Events.Single();
+var autopsy=FreezeAutopsy.Desktop(stall,Explanation.For(stall));
+if(autopsy is not {Before:>0,During:>=2,After:>0})throw new Exception("Real freeze phases missing");
+Console.WriteLine($"Real window: stall and recovery passed. Freeze Autopsy checks: {autopsy.Before} before, {autopsy.During} during, {autopsy.After} after.");

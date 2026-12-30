@@ -43,9 +43,19 @@
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Foreground" Value="#062820"/><Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Style>
   <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Foreground" Value="{StaticResource Slate}"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Padding" Value="11,4"/></Style>
   <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource Flat}">
-   <Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="0,2"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="12,11"/>
+   <Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="0,1"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="12,6"/>
   </Style>
   <Style x:Key="Switch" TargetType="Border"><Setter Property="Background" Value="#0D121A"/><Setter Property="Padding" Value="3"/><Setter Property="CornerRadius" Value="8"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style x:Key="EventRow" TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Row" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12,8" Background="{TemplateBinding Background}"><ContentPresenter/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#243142"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="TextBox">
    <Setter Property="CaretBrush" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="#0E141D"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
@@ -69,18 +79,23 @@
  <DockPanel Background="{Binding Background, RelativeSource={RelativeSource AncestorType=Window}}">
   <Border x:Name="Side" DockPanel.Dock="Left" Width="188" Background="#10161E" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="12,0">
    <DockPanel LastChildFill="False">
-    <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="8,23,0,35">
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="8,20,0,20">
      <Image x:Name="Brand" Width="33" Height="33" RenderOptions.BitmapScalingMode="HighQuality" Source="/LagTrace;component/LagTrace.ico"/>
      <TextBlock x:Name="Wordmark" Text="LagTrace" VerticalAlignment="Center" FontSize="21" FontWeight="Bold" Margin="10,0,0,1"/>
     </StackPanel>
     <Button DockPanel.Dock="Top" x:Name="Home" Style="{StaticResource Nav}" Content="Monitor" Tag="M2,12 L6,12 10,3 15,21 18,12 22,12" Click="Navigate"/>
     <Button DockPanel.Dock="Top" x:Name="Logs" Style="{StaticResource Nav}" Content="Incidents" Tag="M3,10 A9,9 0 1 1 4,17 M3,4 V10 H9 M12,7 V12 L15,14" Click="Navigate"/>
+    <Button DockPanel.Dock="Top" x:Name="BlackBox" Style="{StaticResource Nav}" Content="Black Box" Tag="M3,5 H21 V19 H3 Z M6,12 H9 L11,8 14,16 16,12 H18" Click="Navigate"/>
     <Button DockPanel.Dock="Top" x:Name="Compare" Style="{StaticResource Nav}" Content="Compare" Tag="M3,20 H21 M5,16 V9 H9 V16 M14,16 V4 H18 V16" Click="Navigate"/>
+    <Button DockPanel.Dock="Top" x:Name="Game" Style="{StaticResource Nav}" Content="Game &amp; ping" Tag="M8,6 H16 Q19,6 20,10 L22,17 Q22,21 18,19 L15,16 H9 L6,19 Q2,21 2,17 L4,10 Q5,6 8,6 M6,11 H10 M8,9 V13 M15,12 H15.5 M17,10 H17.5" Click="Navigate"/>
+    <Button DockPanel.Dock="Top" x:Name="Internet" Style="{StaticResource Nav}" Content="Internet" Tag="M2,12 A10,10 0 1 1 2,12.01 M2,12 H22 M12,2 C5,7 5,17 12,22 C19,17 19,7 12,2" Click="Navigate"/>
+    <Button DockPanel.Dock="Top" x:Name="Thermal" Style="{StaticResource Nav}" Content="Thermal" Tag="M9,13 V5 A3,3 0 0 1 15,5 V13 A5,5 0 1 1 9,13 M12,9 V18 M18,6 H21 M18,10 H20" Click="Navigate"/>
+    <Button DockPanel.Dock="Top" x:Name="Profiles" Style="{StaticResource Nav}" Content="Smart Profiles" Tag="M14,2 L4,14 H11 L10,22 L20,9 H13 Z" Click="Navigate"/>
     <Button DockPanel.Dock="Top" x:Name="Insights" Style="{StaticResource Nav}" Content="Insights" Tag="M5,10 A7,7 0 1 1 19,10 Q19,13 15,16 H9 Q5,13 5,10 M9,19 H15 M10,22 H14" Click="Navigate"/>
-    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,15">
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,9">
      <Button x:Name="Settings" Style="{StaticResource Nav}" Content="Settings" Tag="M3,6 H7 M11,6 H21 M3,12 H14 M18,12 H21 M3,18 H8 M12,18 H21 M7,6 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 M14,12 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 M8,18 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0" Click="Navigate"/>
      <Button x:Name="Tray" Style="{StaticResource Nav}" Content="Hide in tray" Tag="M12,3 V14 M7,9 L12,14 17,9 M3,14 V20 H21 V14" Click="HideWindow"/>
-     <Border Height="1" Background="{StaticResource Line}" Margin="7,13"/>
+     <Border Height="1" Background="{StaticResource Line}" Margin="7,8"/>
      <StackPanel Orientation="Horizontal" Margin="12,5,0,6" ToolTip="All measurements stay on this PC">
       <Path Stroke="{StaticResource Slate}" StrokeThickness="1.4" Data="M9,1 L16,4 V9 Q16,14 9,17 Q2,14 2,9 V4 Z M6,9 L8,11 12,7" StrokeLineJoin="Round"/>
       <TextBlock x:Name="LocalLabel" Text="Local history" Style="{StaticResource Muted}" Margin="10,0,0,0"/>
@@ -92,6 +107,7 @@
    <StackPanel>
     <DockPanel>
      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+      <StackPanel x:Name="ReportActions" Orientation="Horizontal" Visibility="Collapsed"/>
       <Button x:Name="Pause" Tag="M8,5 V19 M16,5 V19" Content="Pause" Click="Toggle"/>
       <StackPanel x:Name="Actions" Orientation="Horizontal">
        <Button x:Name="Felt" Content="I felt lag" Click="OnFelt" Margin="9,0,0,0"/>
@@ -115,6 +131,7 @@
   <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel x:Name="Body" Margin="26,0,26,20">
     <StackPanel x:Name="Overview">
+     <Button x:Name="BoxNotice" Margin="0,0,0,12" Visibility="Collapsed" Foreground="{StaticResource Accent}" Click="OpenBoxNotice"/>
      <Border Style="{StaticResource Card}" Padding="0">
       <StackPanel>
        <DockPanel Margin="21,16,21,0">

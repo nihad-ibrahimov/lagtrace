@@ -47,8 +47,8 @@ public partial class MainWindow
             b.ToolTip=name;
             System.Windows.Automation.AutomationProperties.SetName(b,name);
         }
-        Nav(Home,"Monitor");Nav(Logs,"Incidents");Nav(Compare,"Compare");Nav(Settings,"Settings");Nav(Tray,"Hide in tray");
-        Nav(Insights,"Insights");
+        Nav(Home,"Monitor");Nav(Logs,"Incidents");Nav(BlackBox,"Black Box");Nav(Compare,"Compare");Nav(Settings,"Settings");Nav(Tray,"Hide in tray");
+        Nav(Game,"Game & ping");Nav(Internet,"Internet");Nav(Thermal,"Thermal");Nav(Profiles,"Smart Profiles");Nav(Insights,"Insights");
         Plot.Height=Math.Clamp(ActualHeight-620,150,450);
     }
     void Highlight(Button button,bool active,bool nav=false) {
@@ -56,22 +56,29 @@ public partial class MainWindow
         button.Foreground=active?(nav?Accent:Ink):Slate;
     }
     void Navigate(object sender,RoutedEventArgs e) {
-        if(sender!=currentPage||section!=Section.Main)ShowPage((Button)sender);
+        if(sender!=currentPage||section!=Section.Main||viewingMatch!=null)ShowPage((Button)sender);
     }
     void OpenHistory(object sender,RoutedEventArgs e)=>ShowPage(Logs);
     void ShowPage(Button page) {
+        viewingMatch=null;ReportActions.Children.Clear();
         section=Section.Main;
         ReleaseDetails();
         var previous=currentPage;
+        if(page!=BlackBox){boxSelected=null;boxExample=false;}
         currentPage=page;
-        foreach(var item in new[]{Home,Logs,Compare,Insights,Settings})Highlight(item,item==page,true);
+        foreach(var item in new[]{Home,Logs,BlackBox,Compare,Game,Internet,Thermal,Profiles,Insights,Settings})Highlight(item,item==page,true);
         Scroll.ScrollToHome();
         Actions.Visibility=Overview.Visibility=VisibleIf(page==Home);
         Other.Children.Clear();
         RefreshStatus();
-        if(page==Home)RefreshOverview();
+        if(page==Home){UpdateBoxNotice();RefreshOverview();}
         else if(page==Logs)ShowIncidents();
+        else if(page==BlackBox)ShowBox();
         else if(page==Compare)ShowComparison();
+        else if(page==Game)ShowGame();
+        else if(page==Internet)ShowInternet();
+        else if(page==Thermal)ShowThermal();
+        else if(page==Profiles)ShowProfiles();
         else if(page==Insights)ShowInsights();
         else ShowSettings();
         if(previous!=null&&previous!=page&&Motion) {

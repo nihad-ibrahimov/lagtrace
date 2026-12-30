@@ -1,21 +1,46 @@
 # LagTrace
 
-**Your app froze. By the time you opened Task Manager, everything looked normal.**
+**Your game stuttered. Was it a slow frame or a ping spike?**
 
-LagTrace keeps a short history of Windows performance so you can replay a freeze, see what changed and check whether your fix helped.
+LagTrace runs in the Windows tray and gives you a report when you quit a game. Click the worst hitch to see frame times, network latency and background activity on the same timeline. You can also replay desktop freezes and recover recent readings after an interruption.
 
-[**Download for Windows x64**](https://github.com/nihad-ibrahimov/lagtrace/releases/latest/download/LagTrace.exe)  ·  [Release notes and checksum](https://github.com/nihad-ibrahimov/lagtrace/releases/latest)  ·  [User guide](docs/guide.md)  ·  [Report a bug](https://github.com/nihad-ibrahimov/lagtrace/issues/new)
+[**Download LagTrace.exe for Windows x64**](https://github.com/nihad-ibrahimov/lagtrace/releases/latest/download/LagTrace.exe) · [Release notes and SHA-256](https://github.com/nihad-ibrahimov/lagtrace/releases/latest) · [User guide](docs/guide.md) · [Report a bug](https://github.com/nihad-ibrahimov/lagtrace/issues/new)
 
-![The incident replay shows disk activity rising from 9% to 99% during a four-second stall, then falling to 7%.](docs/images/why-disk.png)
+Portable EXE with .NET included. No account required. The build is unsigned, so Windows may show a publisher warning. [Verify your download](#verify-the-download).
 
-*Simulated replay. File sync became active three seconds before the window stopped responding. Try the same task while sync is idle to test that lead.*
+![A simulated CS2 report with FPS, frame time, ping and gateway latency aligned on a single timeline.](docs/images/game-report.png)
 
-## Try it in a minute
+*In this simulated match, slow frames occurred in 107 seconds and ping spikes in 13. None overlapped. Select **Worst hitch** to see what was happening on the PC at 01:15.*
 
-1. Download and open **LagTrace.exe**. The portable build includes its .NET runtime. It is unsigned, so Windows may show a publisher warning. [Verify the download](#verify-the-download) before running it.
-2. Select **Why did my PC freeze?** before your first incident to see the example above. The simulation stays out of your history.
-3. Choose **Hide in tray** and work as usual. If something stutters, press **Ctrl + Alt + L** to save up to a minute of activity. Closing the window stops monitoring.
-4. Open **Incidents → Why?** for an automatic recording or **Review** for a manual mark. Scrub the graph, inspect the peak and try the suggested check.
+## Get your first report
+
+1. Open **Game & ping → Example** for an offline demo, or choose **Enable game reports** to record a session. Windows may request permission for live FPS capture.
+2. Choose **Hide in tray** and launch your game normally. If detection misses it, use **Manage games → Add game EXE**.
+3. Quit the game and click the notification, or select **Game & ping → Open latest**. Choose **Keep on this PC** to retain up to 20 reports across restarts. Otherwise they stay in memory until you exit LagTrace.
+
+**Upgrading?** Save any reports you want to keep. In the old window choose **Hide in tray**, then right-click the LagTrace icon near the clock and select **Exit**. Replace the EXE and open the new copy. If the old process is still running, launching another copy brings the old window back.
+
+## Investigate a bad second
+
+| What you noticed | What to check |
+| --- | --- |
+| High FPS but visible stutters | [Freeze Autopsy](docs/guide.md#freeze-autopsy-in-0120) compares CPU, memory, disk and ping before, during and after a hitch. [Background activity](docs/guide.md#background-activity-in-0100) shows which apps got busier. |
+| Lag while playing online | [Internet Detective](docs/guide.md#internet-detective-in-0110) compares gateway and internet latency. Both tests use reference destinations. Your game server may take a different route. |
+| Performance drops during a long session | [Thermal Detective](docs/guide.md#thermal-detective-in-0130) shows available temperatures, clocks, power, fan speeds and thermal limits. Sensor support varies by device. |
+| An app competes with a game or render | [Smart Profiles](docs/guide.md#smart-profiles-in-0140) can temporarily lower background process priority. Try Gaming, Rendering, Battery Saver or Quiet Mode. [One-click suggestions](docs/guide.md#one-click-mode-suggestions-in-0150) are optional. |
+| You changed a setting | [Session history](docs/guide.md#session-history-in-094) compares consecutive reports for the same game. Repeat the same workload for a fair comparison. |
+
+## Recover the moments before a freeze
+
+**Black Box** saves up to three minutes of recent readings locally while monitoring. Open **Black Box → Try example** to see the timeline, a possible explanation and a check to try. In v0.16.1, you can move between a recorded game error and its matching session while both are available, or export a redacted CSV.
+
+![A simulated Black Box timeline shows rising disk latency and memory use before an app stops responding.](docs/images/black-box.png)
+
+Checkpoints are enabled by default. **Black Box → Turn off** stops recording them. An abrupt shutdown can cut off the last samples. [How recovery works](docs/guide.md#black-box-in-0160)
+
+## Replay desktop stalls
+
+Press **Ctrl + Alt + L** to mark a slowdown. In **Incidents**, choose **Why?** on an automatic recording or **Review** on a saved moment. Scrub the graph to see what changed around the stall.
 
 ## Follow the evidence
 
@@ -44,9 +69,10 @@ The on-device question matcher supports a limited set of English topics. It uses
 
 ## Privacy and limits
 
-- History stays in plain JSON at `%LOCALAPPDATA%\LagTrace\history.json`. It can contain process names, app versions and your notes. **Keep it private.** Use **Export redacted report** for support and review the text before sharing.
+- Desktop history stays in plain JSON at `%LOCALAPPDATA%\LagTrace\history.json`. It can contain process names, app versions and your notes. **Keep it private.** Use **Export redacted report** for support and review the text before sharing.
+- Black Box stores up to 12 reports for seven days. Optional game session files may include game and background app names. Local records are unencrypted. [Storage and deletion](docs/guide.md#session-history-in-094)
 - Change tracking is enabled by default. Turn it off and remove the inventory in **Settings**. Startup at sign-in and early notifications are optional.
-- Monitoring works offline. The optional **Run internet test** button resolves `example.com` and sends five pings to `1.1.1.1`.
+- Monitoring works offline. The optional **Run internet test** button resolves `example.com` and sends five pings to 1.1.1.1. Game & ping contacts your gateway and 1.1.1.1 during manual network tests and automatic game recordings with ping selected. Live frame capture uses [Intel PresentMon 2.6.1](docs/guide.md#game--ping-in-09) and requires Windows trace permissions. No permissions are changed automatically.
 - A stall means the foreground window missed consecutive response checks. Short pauses can slip between samples. A system-wide lockup can stop collection entirely. Simultaneous activity is a clue, and a repeatable test helps establish cause.
 
 [Read the measurement and retention details](docs/guide.md#privacy-and-controls) · [See how stall timing works](docs/guide.md#what-a-stall-means)
@@ -66,9 +92,11 @@ Compare the entire hash with the published value. A checksum verifies file integ
 Use Windows x64 and the .NET 10 SDK.
 
 ```powershell
+./prepare-presentmon.ps1  # skip for offline builds with CSV import only
 dotnet run --project tests -c Release -- --features
 dotnet run --project tests -c Release
 dotnet run --project tests -c Release -- --integration
+./tests/Run-EndToEnd.ps1  # full local regression suite with PresentMon prepared
 dotnet publish LagTrace.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 ```
 

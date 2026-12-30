@@ -11,6 +11,7 @@ public static class Hardware {
         public uint Life,Full;
     }
     [DllImport("kernel32")] static extern bool GetSystemPowerStatus(out PowerInfo power);
+    internal static (bool Battery,int? Percent) BatteryStatus()=>GetSystemPowerStatus(out var p)&&p.Line==0&&p.Flags!=128?(true,p.Percent<=100?p.Percent:null):(false,null);
     public static (int Power,bool Saver) Supply()=>GetSystemPowerStatus(out var p)?
         (p.Line==1?1:p.Line==0?2:0,p.Saver==1):(0,false);
 
@@ -69,13 +70,14 @@ public static class Hardware {
         ("microsoft-windows-userpnp",20001)=>"Driver installation event",
         _=>null
     };
-    public static DiagnosticsLog Events() {
+    public static DiagnosticsLog Events()=>ReadEvents(false);
+    internal static DiagnosticsLog ReadEvents(bool restartsOnly) {
         List<SystemSignal> items=[];
         bool partial=false;
-        foreach(string channel in new[]{"System","Application"}) {
-            string codes=channel=="System"?"41 6008 1001 37 86 17 18 19 20 46 47 4101 7 51 153 129 20001":"1000 1002";
+        foreach(string channel in restartsOnly?new[]{"System"}:new[]{"System","Application"}) {
+            string codes=restartsOnly?"41 6008 1001 86":channel=="System"?"41 6008 1001 37 86 17 18 19 20 46 47 4101 7 51 153 129 20001":"1000 1002";
             string filter=string.Join(" or ",codes.Split(' ').Select(code=>"EventID="+code));
-            if(channel=="System")filter+=" or (EventID=12 and Provider[@Name='Microsoft-Windows-Kernel-General'])";
+            if(!restartsOnly&&channel=="System")filter+=" or (EventID=12 and Provider[@Name='Microsoft-Windows-Kernel-General'])";
             try {
                 var query=new EventLogQuery(channel,PathType.LogName,
                     $"*[System[TimeCreated[timediff(@SystemTime) <= 604800000] and ({filter})]]"){ReverseDirection=true};

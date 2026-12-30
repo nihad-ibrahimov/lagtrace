@@ -100,6 +100,14 @@ public record Explanation(string Summary,string Next,Finding[] Ranked,string Sco
         text.AppendLine(item.Marked?"User-reported lag. Duration unknown.":FormattableString.Invariant($"Estimated stall duration  {item.Seconds:F2} s"));
         text.AppendLine(analysis.Summary);
         text.AppendLine(analysis.Scope);
+        if(FreezeAutopsy.Desktop(item,analysis) is {} autopsy) {
+            // Only numeric data and fixed labels belong in shared reports.
+            text.AppendLine("Freeze Autopsy   |   Before (median)   |   During (peak)   |   After (median)");
+            foreach(var row in autopsy.Rows) {
+                string Format(double? n)=>n.HasValue?n.Value.ToString("0.##",CultureInfo.InvariantCulture)+row.Unit:"N/A";
+                text.AppendLine($"{row.Label}   |   {Format(row.Before)}   |   {Format(row.During)}   |   {Format(row.After)}");
+            }
+        }
         foreach(var reason in analysis.Ranked)
             text.AppendLine($"{reason.Resource}   |   {reason.Confidence} evidence   |   {reason.Evidence}");
         text.AppendLine("Activity during a stall cannot establish its cause.");

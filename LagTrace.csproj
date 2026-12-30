@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
-    <Version>0.8.0</Version>
+    <Version>0.16.1</Version>
     <Authors>Nihad Ibrahimov</Authors>
     <Description>Investigate Windows app freezes with local performance replays.</Description>
     <RepositoryUrl>https://github.com/nihad-ibrahimov/lagtrace</RepositoryUrl>
@@ -20,6 +20,8 @@
   </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5"/>
+    <EmbeddedResource Include="artifacts/pm/PresentMon-2.6.1-x64.exe" Condition="Exists('artifacts/pm/PresentMon-2.6.1-x64.exe')" LogicalName="LagTrace.PresentMon.exe"/>
+    <EmbeddedResource Include="third_party/PresentMon/*.txt" LogicalName="LagTrace.PresentMon.%(Filename)%(Extension)"/>
     <Resource Include="LagTrace.ico"/>
     <InternalsVisibleTo Include="Tests"/>
     <Compile Remove="tests/**/*.cs"/>

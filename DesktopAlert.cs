@@ -16,7 +16,7 @@ public partial class MainWindow
 
     void ShowAlert() {
         DismissAlert();
-        if(preview||closing||locked||!engine.Data.DesktopAlerts)return;
+        if(preview||closing||locked||SuggestionAlert!=null||MatchAlert!=null||!engine.Data.DesktopAlerts)return;
         var bounds=SystemParameters.WorkArea;
         double width=Math.Min(365,bounds.Width-24);
         var content=new StackPanel();

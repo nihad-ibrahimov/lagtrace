@@ -1,9 +1,15 @@
 # Sample one existing LagTrace instance without changing its state or reading its history.
 [CmdletBinding()]
-param([ValidateRange(3,3600)][int]$Seconds=60)
+param([ValidateRange(3,3600)][int]$Seconds=60,[int]$ProcessId=0)
 $ErrorActionPreference='Stop'
 $instances=@(Get-Process -Name LagTrace -ErrorAction SilentlyContinue)
-if($instances.Count -ne 1) { throw 'Start one LagTrace instance first.' }
+if($ProcessId) { $instances=@($instances | Where-Object Id -eq $ProcessId) }
+elseif($instances.Count -gt 1) {
+    # The FPS and Smart Profiles workers use the same executable as the dashboard.
+    $workers=@(Get-CimInstance Win32_Process -Filter "Name='LagTrace.exe'" | Where-Object { $_.ParentProcessId -in $instances.Id })
+    $instances=@($instances | Where-Object Id -NotIn $workers.ProcessId)
+}
+if($instances.Count -ne 1) { throw 'Select a running LagTrace dashboard with -ProcessId.' }
 $target=$instances[0]
 $cores=[Environment]::ProcessorCount
 if (-not ('LagTraceBench.Memory' -as [type])) {
