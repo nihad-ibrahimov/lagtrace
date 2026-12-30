@@ -64,7 +64,16 @@ internal static class ProfileChecks {
                 Check(engine.Tick(req,none with {Minute=1400}).Changed==1&&Priority(sleeper)==P.Idle,"quiet hours");
                 Check(engine.Tick(req,none).Changed==0&&Priority(sleeper)==P.Normal&&Power(sleeper)==originalPower,"AC + day restore");
                 using var another=Start(target,"--profile-sleeper");
-                try {await Task.Delay(150);Check(engine.Tick(req,playing).Changed==2&&Priority(another)==P.BelowNormal,"two instances");}finally{Stop(another);}
+                try {
+                    // A below-normal test host passes its priority on to children.
+                    // Both probes must start at Normal for two actual changes.
+                    another.PriorityClass=P.Normal;
+                    Check(Priority(sleeper)==P.Normal&&Priority(another)==P.Normal,"two instances baseline");
+                    var both=engine.Tick(req,playing);
+                    Check(both.Changed==2&&Priority(sleeper)==P.BelowNormal&&Priority(another)==P.BelowNormal,"two instances");
+                    Check(engine.Tick(req,none).Restored==both.Restored+2&&Priority(sleeper)==P.Normal&&Priority(another)==P.Normal,"two instances restore");
+                    Check(engine.Tick(req,playing).Changed==2,"two instances reapply");
+                }finally{Stop(another);}
                 Check(engine.Tick(req,playing).Changed==1,"dead process released");
             }
             using(var worker=new ProfileWorker()) {
