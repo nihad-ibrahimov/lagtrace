@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Version>1.0.0</Version>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>none</DebugType>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PathMap>$(MSBuildProjectDirectory)=/_/LagTrace/cpu-service</PathMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7"/>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6"/>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.3"/>
+    <Compile Include="../CpuHeat.cs"/>
+    <Compile Include="../CpuProtocol.cs"/>
+    <EmbeddedResource Include="../third_party/LibreHardwareMonitor-LICENSE.txt"/>
+  </ItemGroup>
+</Project>

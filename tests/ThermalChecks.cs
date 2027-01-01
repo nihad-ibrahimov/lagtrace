@@ -40,6 +40,40 @@ internal static class ThermalChecks {
         Check(result is {CpuC:88.2,CpuLimited:true,CpuRpm:3450,CpuW:57,GpuRpm:1400,GpuC:74,GpuLimited:false,GpuLoad:80,GpuMHz:1900,GpuW:120},"read shared sensors");
         Check(ThermalSensors.Shared(v,empty,false,now).GpuC==null,"keep device identities separate");
         Check(ThermalSensors.Shared(v,empty,true,now+30)==empty,"stale map");
+        v.Write(40,18);
+        Reading(11,0,1,"P-core 1","°C",87);
+        Reading(12,0,1,"Core Max","°C",93);
+        Reading(13,0,1,"Core 0 Distance to TjMAX","°C",112);
+        Reading(14,1,1,"GPU Hot Spot Temperature","°C",91);
+        Reading(15,1,1,"GPU Memory Junction Temperature","°C",104);
+        Reading(16,0,8,"Core Power Limit Exceeded","Yes/No",1);
+        Reading(17,1,8,"Performance Limit - Power","Yes/No",1);
+        var hot=ThermalSensors.Shared(v,empty,true,now);
+        Check(hot is {CoreMax:93,GpuHot:91,Spread:17,CpuPowerCap:true,GpuPowerCap:true},"hot readings and exclusions");
+        var nv=empty with {GpuC=61};
+        Name(336,"GPU [#1]: NVIDIA GeForce RTX 4060 Laptop GPU");
+        Check(ThermalSensors.Shared(v,nv,false,now,"nvidia geforce rtx 4060 laptop gpu") is {GpuC:74,GpuHot:91,Spread:17},"same NVIDIA adapter");
+        Check(ThermalSensors.Shared(v,nv,false,now,"other").GpuHot==null,"hybrid laptop guard");
+        Name(600,"GPU [#0]: NVIDIA GeForce RTX 4060 Laptop GPU");
+        Check(ThermalSensors.Shared(v,nv,false,now,"nvidia geforce rtx 4060 laptop gpu").GpuHot==null,"two identical GPUs");
+        Check(ThermalSensors.Shared(v,nv,true,now+16)==nv,"no stale hotspot");
+        Name(600,"S.M.A.R.T.: Example NVMe SSD");v.Write(40,21);
+        Reading(18,2,1,"Drive Temperature","°C",51);
+        Reading(19,2,1,"Drive Temperature 2","°C",79);
+        Reading(20,2,1,"Drive Temperature","°F",90);
+        var merged=ThermalSensors.Shared(v,nv,false,now,"nvidia geforce rtx 4060 laptop gpu");
+        Check(merged is {SharedLive:true,SharedHot:true,SsdC:51,CoreMax:93,GpuHot:91},"live SSD and both hot readings");
+        var direct=nv with {GpuHot=74,NativeHot=true,SsdC=39,DirectSsd=true};
+        Check(ThermalSensors.Shared(v,direct,false,now,"nvidia geforce rtx 4060 laptop gpu") is
+            {GpuC:61,GpuHot:74,SharedHot:false,SsdC:39},"direct sensors before fallback");
+        Name(600,"S.M.A.R.T.: Example_123 (C:)");
+        Check(ThermalSensors.Shared(v,nv,false,now).SsdC==null,"unknown HDD ignored");
+        Check(ThermalSensors.Shared(v,nv,false,now,null,["example123"]).SsdC==51,"recognized NVMe model");
+        Check(ThermalSensors.Shared(v,nv,false,now,null,["example1234"]).SsdC==null,"no partial matching");
+        Name(600,"Drive: SSD");Reading(18,2,1,"Drive Temperature","°C",double.NaN);
+        Check(ThermalSensors.Shared(v,nv,false,now).SsdC==null,"invalid controller and unit");
+        v.Write(40,11);
+        Check(ThermalSensors.Shared(v,nv,false,now) is {CoreMax:null,GpuHot:null,CpuC:88.2},"package is not hotspot");
         v.Write(40,uint.MaxValue);
         Check(ThermalSensors.Shared(v,empty,true,now)==empty,"invalid map bounds");
         var data=new GameData(true);
@@ -59,7 +93,7 @@ internal static class ThermalChecks {
         var missing=new GameData(true);missing.SystemSample(650,50);
         Check(ThermalDetective.Compare(missing.Report())==null,"no FPS");
         var csv=report.Export().ToArray();
-        Check(csv.All(line=>line.Split(',').Length==24)&&csv[1].Contains(",88.2,3500,57,3450,True,74,")&&csv[2].EndsWith(new string(',',12)),"CSV alignment");
+        Check(csv.All(line=>line.Split(',').Length==38)&&csv[1].Contains(",88.2,3500,57,3450,True,74,")&&csv[2].EndsWith(ThermalSample.Blanks),"CSV alignment");
         Console.WriteLine("Thermal Detective: flags, shared sensors, stale data, clocks, load changes, FPS windows and CSV passed.");
     }
 }

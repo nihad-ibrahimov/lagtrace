@@ -185,7 +185,9 @@ public partial class MainWindow
 
     void ShowSettings() {
         TitleText.Text="Settings & privacy";
-        Subtitle.Text="LagTrace works locally. Closing the window stops monitoring. Hide it in the tray to keep sampling.";
+        Subtitle.Text="Updates, alerts & local history";
+        UpdatesCard();
+        CpuAccessCard();
         var alerts=Card("Desktop alerts","Show one six-second notification when a stall is confirmed, even when LagTrace is in the tray. It includes the app name and estimated duration.");
         var toggle=new Button{HorizontalAlignment=HorizontalAlignment.Left};
         void UpdateToggle() {

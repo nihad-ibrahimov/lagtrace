@@ -27,6 +27,7 @@ internal sealed class GameHistory {
     readonly HashSet<Guid> saved=[];
     static readonly JsonSerializerOptions Options=new(){
         IgnoreReadOnlyProperties=true,
+        DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull,
         NumberHandling=JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
     public GameHistory(string parent) {directory=Path.Combine(parent,"game-sessions");}
@@ -43,7 +44,7 @@ internal sealed class GameHistory {
         byte[] chunk=new byte[32768];
         int count;
         while((count=gzip.Read(chunk))>0) {
-            if(bytes.Length+count>14*1024*1024)throw new InvalidDataException();
+            if(bytes.Length+count>24*1024*1024)throw new InvalidDataException();
             bytes.Write(chunk,0,count);
         }
         var entry=JsonSerializer.Deserialize<MatchReport>(bytes.GetBuffer().AsSpan(0,(int)bytes.Length),Options);
@@ -55,10 +56,10 @@ internal sealed class GameHistory {
         static bool Valid(double? d)=>d==null||double.IsFinite(d.Value)&&Math.Abs(d.Value)<1e9;
         if(!Valid(r.Fps)||!Valid(r.Low1)||!Valid(r.Low01)||!Valid(r.Threshold)&&!double.IsPositiveInfinity(r.Threshold)||
            r.Points.Where((p,i)=>p==null||p.Second!=i||p.Count<0||p.Hitches<0||p.Hitches>100000||
-               p.Memory is not (null or >=0 and <=100)||p.Disk is not (null or >=0 and <=100)||
+               p.Dpc is not (null or >=0 and <=100)||p.Interrupt is not (null or >=0 and <=100)||p.Memory is not (null or >=0 and <=100)||p.Disk is not (null or >=0 and <=100)||
                !Valid(p.Peak)||!Valid(p.Cpu)||!Valid(p.Internet)||!Valid(p.Gateway)||!Valid(p.TotalMs)).Any())
             throw new InvalidDataException();
-        if(r.Thermals==null||r.Thermals.Length>r.Points.Length||r.Thermals.Where((s,i)=>s==null||!s.Valid(r.Points.Length)||i>0&&s.Second<=r.Thermals[i-1].Second).Any())throw new InvalidDataException();
+        if(r.Adapter?.Length>128||r.Driver?.Length>128||r.Thermals==null||r.Thermals.Length>r.Points.Length||r.Thermals.Where((s,i)=>s==null||!s.Valid(r.Points.Length)||i>0&&s.Second<=r.Thermals[i-1].Second).Any())throw new InvalidDataException();
         if(r.Background!=null&&!r.Background.Valid(r))throw new InvalidDataException();
         return entry;
     }

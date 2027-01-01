@@ -136,5 +136,14 @@ public partial class MainWindow {
         open.Foreground=Accent;RightSide(row,open);
         row.Children.Add(Text($"vs. previous session    ·    {WhenPlayed(prior)}    /    {Duration(b.Points.Length)}",14,Ink,true));
         card.Children.Add(row);card.Children.Add(grid);
+        var changes=PerformanceReview.Changes(current,matches.Entries,engine.Data.Changes);
+        if(changes.Length>0) {
+            var note=new StackPanel{Visibility=Visibility.Collapsed};
+            foreach(var item in changes)note.Children.Add(Text(item,13,Ink));
+            note.Children.Add(Text("Same game. Scene and settings may differ.",12,Slate));
+            var toggle=Segment($"What changed on my PC?   ·   {changes.Length}  ▾",()=>note.Visibility=VisibleIf(note.Visibility!=Visibility.Visible));
+            toggle.Foreground=pingBlue;toggle.HorizontalAlignment=HorizontalAlignment.Left;
+            card.Children.Add(toggle);card.Children.Add(note);
+        }
     }
 }

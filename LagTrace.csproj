@@ -5,7 +5,8 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
-    <Version>0.16.1</Version>
+    <Version>0.17.3</Version>
+    <DefineConstants Condition="'$(PublishSingleFile)' == 'true'">$(DefineConstants);PORTABLE_BUILD</DefineConstants>
     <Authors>Nihad Ibrahimov</Authors>
     <Description>Investigate Windows app freezes with local performance replays.</Description>
     <RepositoryUrl>https://github.com/nihad-ibrahimov/lagtrace</RepositoryUrl>
@@ -19,12 +20,21 @@
     <IncludeAllContentForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6"/>
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2"/>
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5"/>
     <EmbeddedResource Include="artifacts/pm/PresentMon-2.6.1-x64.exe" Condition="Exists('artifacts/pm/PresentMon-2.6.1-x64.exe')" LogicalName="LagTrace.PresentMon.exe"/>
     <EmbeddedResource Include="third_party/PresentMon/*.txt" LogicalName="LagTrace.PresentMon.%(Filename)%(Extension)"/>
+    <EmbeddedResource Include="third_party/TraceEvent-LICENSE.txt"/>
+    <EmbeddedResource Include="third_party/LibreHardwareMonitor-LICENSE.txt"/>
     <Resource Include="LagTrace.ico"/>
     <InternalsVisibleTo Include="Tests"/>
+    <Compile Remove="cpu-service/**/*.cs"/>
+    <EmbeddedResource Include="cpu-service/bin/$(Configuration)/net10.0-windows/win-x64/publish/LagTraceCpu.exe" LogicalName="LagTrace.CpuWorker.exe" Condition="'$(PublishSingleFile)' == 'true'"/>
     <Compile Remove="tests/**/*.cs"/>
     <Page Remove="tests/**/*.xaml"/>
   </ItemGroup>
+  <Target Name="BuildCpuService" BeforeTargets="PrepareForBuild" Condition="'$(PublishSingleFile)' == 'true' and '$(MSBuildProjectName)' == 'LagTrace'">
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)/cpu-service/LagTraceCpu.csproj&quot; -c $(Configuration) --nologo" />
+  </Target>
 </Project>

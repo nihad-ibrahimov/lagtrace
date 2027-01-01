@@ -133,7 +133,7 @@ internal static class BlackBoxChecks {
         var idle=flagged with {Samples=[flagged.Samples[0]]};
         Check(BoxAnalysis.Analyze(idle).Why.Contains("cannot establish"),"thermal uncertainty");
         var csv=flagged.Export().ToArray();
-        Check(csv.Length==13&&csv.All(s=>s.Split(',').Length==11&&!s.Contains("PrivateName")&&!s.Contains("2026"))&&csv[1].StartsWith("-7,"),"relative and redacted export");
+        Check(csv.Length==13&&csv.All(s=>s.Split(',').Length==14&&!s.Contains("PrivateName")&&!s.Contains("2026"))&&csv[1].StartsWith("-7,"),"relative and redacted export");
         var data=new GameData(true);
         data.Add("a",0,186);data.Add("a",0,8);data.Add("b",0,300);
         Check(data.TakeBoxSample().Peak==186&&data.TakeBoxSample().Peak==null,"busiest swap chain incremental peak");
@@ -144,10 +144,10 @@ internal static class BlackBoxChecks {
             await proc.StandardInput.WriteLineAsync("exit");await proc.WaitForExitAsync();
             box.GameExit(target.Name,0,now.AddSeconds(10));box.GameExit(target.Name,null,now.AddSeconds(10));
             Check(store.Reports.Length==2,"ignore normal or unavailable exit");
-            data.Ping(0,2,172);data.AddThermal(new(0,CpuC:63,GpuC:71));
+            data.Ping(0,2,172);data.AddThermal(new(0,CpuC:63,GpuC:71,CoreMax:72,GpuHot:87,SsdC:49));
             data.Add("a",1,186);
             box.GameExit(target.Name,GameDetector.ExitCode(handle),now.AddSeconds(9),data.TakeBoxSample());await store.Pending;
-            Check(store.Reports[0].Samples[^1] is {CpuC:63,GpuC:71,Lan:2,Wan:172}&&data.TakeBoxSample().Wan==null,"thermal and network readings");
+            Check(store.Reports[0].Samples[^1] is {CpuC:63,GpuC:71,Lan:2,Wan:172,CoreMax:72,GpuHot:87,SsdC:49}&&data.TakeBoxSample().Wan==null,"thermal and network readings");
             var fault=store.Reports[0];
             Check(BoxAnalysis.Analyze(fault with {Samples=fault.Samples.Select(s=>s with {Thermal=true}).ToArray()}).Why.Contains("access violation"),"exception before limit flag");
             var exit=BoxAnalysis.Analyze(store.Reports[0]);

@@ -3,8 +3,8 @@ namespace LagTrace;
 
 // Only the compact readings below reach disk. Never serialize Frame, GameRun or window handles here.
 internal sealed record BoxPoint(DateTimeOffset At,double Cpu,double Ram,double? Disk,double? DiskMs,
-    double? Peak=null,bool Thermal=false,string? Game=null,double? CpuC=null,double? GpuC=null,double? Lan=null,double? Wan=null);
-internal readonly record struct BoxGame(double? Peak,bool Thermal,double? CpuC=null,double? GpuC=null,double? Lan=null,double? Wan=null);
+    double? Peak=null,bool Thermal=false,string? Game=null,double? CpuC=null,double? GpuC=null,double? Lan=null,double? Wan=null,double? CoreMax=null,double? GpuHot=null,double? SsdC=null);
+internal readonly record struct BoxGame(double? Peak,bool Thermal,double? CpuC=null,double? GpuC=null,double? Lan=null,double? Wan=null,double? CoreMax=null,double? GpuHot=null,double? SsdC=null);
 internal enum BoxKind { Rolling, Stall, Gap, Exit, Interrupted, Restart, UnexpectedRestart }
 internal sealed record BoxTrace(Guid Id,BoxKind Kind,DateTimeOffset At,BoxPoint[] Samples,
     string? App=null,DateTimeOffset? Recovered=null,int? ExitCode=null,int? EventCode=null) {
@@ -12,10 +12,10 @@ internal sealed record BoxTrace(Guid Id,BoxKind Kind,DateTimeOffset At,BoxPoint[
     public IEnumerable<string> Export() {
         static string Number(double? v)=>v?.ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)??"";
         static string Ping(double? v)=>v switch {-1=>"timeout",-2=>"error",_=>Number(v)};
-        yield return "SecondsFromEvent,CpuPercent,RamPercent,DiskPercent,DiskMs,PeakFrameMs,CpuC,GpuC,GatewayMs,InternetMs,ThermalFlagObserved";
+        yield return "SecondsFromEvent,CpuPercent,RamPercent,DiskPercent,DiskMs,PeakFrameMs,CpuC,GpuC,GatewayMs,InternetMs,ThermalFlagObserved,HottestCoreC,GpuHotspotC,HottestSsdC";
         foreach(var p in Samples)
             yield return string.Join(",",Number((p.At-At).TotalSeconds),Number(p.Cpu),Number(p.Ram),Number(p.Disk),Number(p.DiskMs),
-                Number(p.Peak),Number(p.CpuC),Number(p.GpuC),Ping(p.Lan),Ping(p.Wan),p.Thermal?"1":"0");
+                Number(p.Peak),Number(p.CpuC),Number(p.GpuC),Ping(p.Lan),Ping(p.Wan),p.Thermal?"1":"0",Number(p.CoreMax),Number(p.GpuHot),Number(p.SsdC));
     }
 }
 

@@ -9,8 +9,8 @@ public partial class MainWindow {
     readonly DispatcherTimer matchTimeout=new(){Interval=TimeSpan.FromSeconds(20)};
     bool autoGames,autoPing=true,gamesConfigured,requesting,gamesReady;
     GameTarget? skipGame;
-    bool legacyCs,askAtSignIn;
-    string GameMode=>(legacyCs?"cs2":"games")+(autoPing?"+ping":"")+(askAtSignIn?"+ask":"");
+    bool legacyCs;
+    string GameMode=>(legacyCs?"cs2":"games")+(autoPing?"+ping":"");
     GameRules rules=new();
     string RulesFile=>Path.Combine(Path.GetDirectoryName(GamesFile)!,"game-rules.txt");
     string accessHint="";
@@ -34,8 +34,8 @@ public partial class MainWindow {
             var modeFile=File.Exists(GamesFile)?GamesFile:Path.Combine(Path.GetDirectoryName(GamesFile)!,"cs2-mode.txt");
             if(File.Exists(modeFile)) {
                 string mode=File.ReadAllText(modeFile).Trim();
-                askAtSignIn=mode is "games+ask" or "games+ping+ask";
-                if(askAtSignIn)mode=mode[..^4];
+                // Retire the old sign-in prompt without losing automatic recording or ping.
+                if(mode is "games+ask" or "games+ping+ask")mode=mode[..^4];
                 legacyCs=mode is "cs2" or "cs2+ping";
                 autoGames=legacyCs||mode is "games" or "games+ping";
                 gamesConfigured=autoGames||mode=="off";autoPing=mode is not ("games" or "cs2");
@@ -46,8 +46,7 @@ public partial class MainWindow {
         matchTimeout.Tick+=(_,_)=>DismissGameAlert();
         if((!gamesConfigured||legacyCs)&&!trayOnly)ShowPage(Game);
         if(!autoGames)return;
-        if((!trayOnly||askAtSignIn)&&!LocalAccess&&GameCapture.Bundled&&!SimulateLimitedAccess)RequestFrames();
-        else StartWatcher();
+        StartWatcher();
         RefreshStatus();
     }
     void ConfigureGames(bool enable) {
@@ -63,13 +62,12 @@ public partial class MainWindow {
             if(MatchRunning)StopGame();
             fpsHelper?.Dispose();fpsHelper=null;
             DismissGameAlert();
-        }else if(!CanTrace&&GameCapture.Bundled&&!SimulateLimitedAccess)RequestFrames();
-        else StartWatcher();
+        }else StartWatcher();
         if(currentPage==Game)ShowGame();
         RefreshStatus();
     }
     async void RequestFrames() {
-        if(requesting||CanTrace||!autoGames)return;
+        if(requesting||CanTrace||!autoGames||SimulateLimitedAccess)return;
         requesting=true;
         if(currentPage==Game)ShowGame();
         try {
@@ -133,7 +131,7 @@ public partial class MainWindow {
         if(requesting) {Note("Waiting for Windows approval. You can continue without FPS.");return;}
         var row=Across();row.Margin=new(0,16,0,0);
         if(!autoGames) {
-            Note("Launch games normally. LagTrace records performance and available thermal sensors in the tray. Your report opens from the exit notification.");
+            Note("Record in the tray. Get a report when the game closes.");
             var ping=new CheckBox{IsChecked=autoPing,Content=Text("Track ping to your gateway and 1.1.1.1 every second during play",13,Ink),
                 VerticalContentAlignment=VerticalAlignment.Center,Margin=new(0,13,0,0)};
             ping.Click+=(_,_)=>autoPing=ping.IsChecked==true;
@@ -145,10 +143,10 @@ public partial class MainWindow {
                 later.Margin=new(8,0,0,0);row.Children.Add(later);
             }
             card.Children.Add(row);
-            if(!CanTrace)Note("Windows may ask for FPS access when you open LagTrace.",Slate);
+            if(!CanTrace)Note("Set up FPS after enabling reports.",Slate);
         }else {
             Note(!Active?"Resume monitoring to detect games.":legacyCs?"Currently watching CS2 only. Enable other games to expand automatic recording.":
-                "Open a game normally. Keep LagTrace in the tray for a report when you quit.");
+                "Keep LagTrace in the tray while you play.");
             var status=Across();status.Margin=new(0,12,0,0);
             void State(string text,Brush tone){
                 var pill=Bubble(text,tone);pill.Margin=new(0,0,8,0);status.Children.Add(pill);
@@ -156,7 +154,7 @@ public partial class MainWindow {
             State(CanTrace?"FPS ready":"FPS unavailable",CanTrace?Accent:gatewayGold);
             State("CPU + sensors",Accent);State(autoPing?"Ping on":"Ping off",autoPing?pingBlue:Slate);
             card.Children.Add(status);
-            if(!CanTrace&&GameCapture.Bundled&&!SimulateLimitedAccess){var fps=ActionButton("Allow FPS",RequestFrames,true);fps.Margin=new(0,0,8,0);row.Children.Add(fps);}
+            if(GameCapture.Bundled)FpsControls(card);
             if(legacyCs)row.Children.Add(ActionButton("Enable all games",()=>ConfigureGames(true),true));
             else {
                 var add=ActionButton("Manage games",()=>{showRules=!showRules;ShowGame();});
@@ -170,12 +168,12 @@ public partial class MainWindow {
             row.Children.Add(disable);
             row.Margin=new(0,7,0,-7);card.Children.Add(row);
             if(!legacyCs){
-                Note("Close with × to keep tracking in the tray. Add a missing game in Manage games.",Slate);
+                Note("× hides LagTrace in the tray.",Slate);
                 if(showRules)RuleControls(card);
             }
             if(!autoPing)Note("Ping tests the gateway and 1.1.1.1 once per second during play.",Slate);
         }
-        if(accessHint!="")Note(accessHint,Alert);
+        if(accessHint!="")Note(accessHint,Slate);
     }
     void SavePing() {
         try {File.WriteAllText(GamesFile,GameMode);}

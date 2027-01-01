@@ -26,7 +26,7 @@ internal sealed class BlackBoxRecorder {
         if(recent.Length==0)return;
         var p=recent[^1];
         if(extra!=default&&(at-p.At).TotalSeconds<=2)recent[^1]=p with {
-            Game=name,CpuC=extra.CpuC??p.CpuC,GpuC=extra.GpuC??p.GpuC,Lan=extra.Lan??p.Lan,Wan=extra.Wan??p.Wan,
+            Game=name,SsdC=extra.SsdC??p.SsdC,CoreMax=extra.CoreMax??p.CoreMax,GpuHot=extra.GpuHot??p.GpuHot,CpuC=extra.CpuC??p.CpuC,GpuC=extra.GpuC??p.GpuC,Lan=extra.Lan??p.Lan,Wan=extra.Wan??p.Wan,
             Peak=extra.Peak>=(p.Peak??0)?extra.Peak:p.Peak,Thermal=extra.Thermal||p.Thermal
         };
         Store.Write(new(sessionId??Guid.NewGuid(),BoxKind.Exit,at,recent,name,ExitCode:code));
@@ -37,7 +37,7 @@ internal sealed class BlackBoxRecorder {
         if(samples.Count>0&&at<samples[^1].At)Reset();
         var extra=run?.Data.TakeBoxSample()??default;
         var point=new BoxPoint(at,Math.Round(frame.Cpu,1),Math.Round(frame.Memory,1),frame.Disk,frame.Delays?.DiskMs,
-            extra.Peak,extra.Thermal,run?.ObservedTarget?.Name,extra.CpuC,extra.GpuC,extra.Lan,extra.Wan);
+            extra.Peak,extra.Thermal,run?.ObservedTarget?.Name,extra.CpuC,extra.GpuC,extra.Lan,extra.Wan,extra.CoreMax,extra.GpuHot,extra.SsdC);
         var before=samples.LastOrDefault();
         // Unbiased interrupt time excludes sleep and hibernation. A gap cannot prove a full PC freeze.
         ulong? awake=awakeTicks??(QueryUnbiasedInterruptTime(out var time)?time:null);

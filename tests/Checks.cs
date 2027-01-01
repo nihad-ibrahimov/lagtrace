@@ -45,15 +45,15 @@ internal static class Checks
         e.Mark(start.AddSeconds(17),"Late sample");
         e.Add(F(16));e.Add(F(18));
         Assert(e.Data.Buckets[^1].At==F(18).At,"Sample crossed checkpoint");
-        Assert(!Diagnostics.Spike(Enumerable.Repeat(1d,19),80,22),"Short baseline");
-        Assert(Diagnostics.Spike(Enumerable.Repeat(1d,28),50,22),"Spike missed");
-        Assert(Diagnostics.Explain(F(16) with {Memory=99},[]).Title.Contains("Memory"),"Memory reasoning");
-        Assert(Diagnostics.Explain(F(16) with {Disk=91},[]).Title.Contains("Disk"),"Disk reasoning");
-        Assert(Diagnostics.Explain(F(16,Response.Unknown),[]).Title.Contains("Limited"),"Unknown response");
+        Assert(!LagTrace.Diagnostics.Spike(Enumerable.Repeat(1d,19),80,22),"Short baseline");
+        Assert(LagTrace.Diagnostics.Spike(Enumerable.Repeat(1d,28),50,22),"Spike missed");
+        Assert(LagTrace.Diagnostics.Explain(F(16) with {Memory=99},[]).Title.Contains("Memory"),"Memory reasoning");
+        Assert(LagTrace.Diagnostics.Explain(F(16) with {Disk=91},[]).Title.Contains("Disk"),"Disk reasoning");
+        Assert(LagTrace.Diagnostics.Explain(F(16,Response.Unknown),[]).Title.Contains("Limited"),"Unknown response");
         var multi=F(20,Response.Timeout,1,95) with {Memory=97,Disk=99};
         foreach(int mask in new[]{0,1,2,3,4,5,6,7}) {
             var frame=multi with {Cpu=(mask&1)>0?95:9,Memory=(mask&2)>0?97:52,Disk=(mask&4)>0?99:5};
-            var note=Diagnostics.Explain(frame,[]);
+            var note=LagTrace.Diagnostics.Explain(frame,[]);
             var count=System.Numerics.BitOperations.PopCount((uint)mask);
             Assert(note.SignalCount==count,"Incorrect simultaneous pressure count");
             if(count>1) {

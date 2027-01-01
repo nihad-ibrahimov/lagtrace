@@ -7,6 +7,13 @@ internal static class Program
 {
     [STAThread]
     static void Main(string[] args) {
+        if(args is ["--after-update",var pid]&&int.TryParse(pid,out var previous)&&previous>0&&previous!=Environment.ProcessId) {
+            try {using var old=Process.GetProcessById(previous);old.WaitForExit(15000);}
+            catch(Exception e) when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){}
+        }
+        if(args is ["--cpu-setup",var action,var sid]){Environment.ExitCode=CpuService.Configure(action,sid);return;}
+        if(args is ["--cpu-temperatures",var cpuPipe,var cpuOwner]){CpuReader.Serve(cpuPipe,cpuOwner).GetAwaiter().GetResult();return;}
+        if(args is ["--driver-scan",var channel,var owner]){DriverScan.Serve(channel,owner).GetAwaiter().GetResult();return;}
         if(args is ["--profile-worker"]){ProfileWorker.Serve();return;}
         if(args is ["--game-fps",var name,var parent]){GameFrames.Serve(name,parent).GetAwaiter().GetResult();return;}
         System.Globalization.CultureInfo.DefaultThreadCurrentCulture=System.Globalization.CultureInfo.GetCultureInfo("en-US");
@@ -17,7 +24,7 @@ internal static class Program
         var app=new Application();
         var window=new MainWindow(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LagTrace","history.json"));
         var registration=ThreadPool.RegisterWaitForSingleObject(wake,(_,_)=>window.Dispatcher.InvokeAsync(window.Restore),null,-1,false);
-        window.Loaded+=(_,_)=>window.SetupGames(args.Contains("--tray"));
+        window.Loaded+=(_,_)=>{window.SetupGames(args.Contains("--tray"));window.StartUpdates();};
         try { app.Run(window); }
         finally {registration.Unregister(null);mutex.ReleaseMutex();}
     }
@@ -84,6 +91,8 @@ public partial class MainWindow : Window
         if(Environment.GetCommandLineArgs().Contains("--tray"))Loaded+=(_,_)=>HideWindow(this,new RoutedEventArgs());
         Closed+=(_,_)=>{
             closing=true;
+            updateStop.Cancel();
+            driverCancel?.Cancel();
             recorder.Store.Changed-=BoxChanged;
             StopSuggestions();
             UpdateProfiles();
@@ -154,6 +163,8 @@ public partial class MainWindow : Window
         UpdateSession();
     }
     void StopSession() {
+        StopCpu();
+        driverCancel?.Cancel();
         CancelInternetCheck();
         StopGame();
         recorder?.Stop();
@@ -229,7 +240,7 @@ public partial class MainWindow : Window
     internal void Accept(Frame frame,double? elapsed=null) {
         if(gameRun is {} run) {
             long mid=frame.SampleMidpoint;
-            if(mid==0||mid>=run.Data.Started)run.Data.SystemSample(mid==0?run.Data.Elapsed:(int)((mid-run.Data.Started)/Stopwatch.Frequency),frame.Cpu,frame.Memory,frame.Disk);
+            if(mid==0||mid>=run.Data.Started)run.Data.SystemSample(mid==0?run.Data.Elapsed:(int)((mid-run.Data.Started)/Stopwatch.Frequency),frame.Cpu,frame.Memory,frame.Disk,frame.Delays);
         }
         bool wasStalled=engine.Stalled;
         var newIncident=engine.Add(frame,elapsed);

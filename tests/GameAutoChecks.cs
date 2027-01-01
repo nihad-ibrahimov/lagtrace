@@ -4,6 +4,15 @@ using System.Windows.Media.Imaging;
 using System.Windows.Controls.Primitives;
 using Frame=LagTrace.Frame;
 internal static class GameAutoChecks {
+    sealed class FakeCpu : ICpuReader {
+        public bool Closed;
+        public Task<CpuHeat> Read(CancellationToken token)=>Task.FromResult(new CpuHeat(61,69));
+        public void Dispose()=>Closed=true;
+    }
+    static async Task WaitUntil(Func<bool> ready,int timeout=6000) {
+        long deadline=Environment.TickCount64+timeout;
+        while(!ready()&&Environment.TickCount64<deadline)await Task.Delay(80);
+    }
     static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
     static IEnumerable<T> Children<T>(DependencyObject root) where T:DependencyObject {
         for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++) {
@@ -40,8 +49,18 @@ internal static class GameAutoChecks {
         interrupted.Write(new(Guid.NewGuid(),BoxKind.Rolling,now,[new(now,11,21,31,4)]));
         interrupted.Pending.GetAwaiter().GetResult();
         int id=0;
+        var fakeCpu=new FakeCpu();
+        int cpuStarts=0,sensorReads=0;
         var w=new MainWindow(Path.Combine(folder,"history.json")){
-            SensorProbe=sec=>new(sec,null,3740,GpuC:51,GpuMHz:1470,GpuW:10.5,GpuLimited:false),
+            CpuProbe=_=>++cpuStarts==1?Task.FromException<ICpuReader>(new System.ComponentModel.Win32Exception(1223)):Task.FromResult<ICpuReader>(fakeCpu),
+            DriverProbe=(cancel,started)=>{
+                started();
+                var hits=Enumerable.Range(0,6).Select(i=>new DriverHit("ndis.sys","DPC",1,1000-i,1000-i,System.Diagnostics.Stopwatch.GetTimestamp()))
+                    .Append(new DriverHit("testdevice.sys","ISR",12,550,1200,System.Diagnostics.Stopwatch.GetTimestamp())).ToArray();
+                return Task.FromResult(new DriverReport(hits,0,0,18));
+            },
+            SensorProbe=sec=>{Interlocked.Increment(ref sensorReads);return new(sec,58,3740,GpuC:51,GpuMHz:1470,GpuW:10.5,GpuLimited:false,
+                CoreMax:64,GpuHot:67,BusyCore:82,CoreIndex:2,VramMiB:4096,CapacityMiB:8192,Supply:1,SsdC:49,DirectSsd:true,NativeHot:true);},
             SimulateLimitedAccess=true,DetectGame=()=>id==0?null:new(id,1,id==91?"Counter-Strike 2":"VALORANT"),IsGameAlive=t=>id==t.Pid,ShowActivated=false,Opacity=0,HiddenTestPopup=true,ShowInTaskbar=false
         };
         static void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -61,6 +80,43 @@ internal static class GameAutoChecks {
             await ProfileUiChecks.Run(w,folder);
             Click(w.Thermal);await Task.Delay(1350);Snap(w,"thermal-live");
             Check(Children<TextBlock>(w.Other).Any(t=>t.Text=="51 °C"),"live thermal reading");
+            foreach(var expected in new[]{"64 °C","67 °C","16 °C","50%","Thread 2","AC"})
+                Check(Children<TextBlock>(w.Other).Any(t=>t.Text==expected),"thermal UI "+expected);
+            Check(Children<TextBlock>(w.Other).Any(t=>t.Text.Contains("49 °C")),"shared SSD temperature");
+            Click(ByName("Scan drivers · 15 s"));w.UpdateLayout();
+            Check(Children<TextBlock>(w.Other).Any(t=>t.Text.Contains("testdevice.sys")),"device shown after shared modules");
+            Click(ByName("Show top 7  ▾"));w.UpdateLayout();Click(ByName("Show fewer  ▴"));
+            Click(ByName("Enable CPU"));w.UpdateLayout();
+            Check(Children<TextBlock>(w.Other).Any(t=>t.Text=="CPU access declined."),"CPU denial handled");
+            Click(ByName("Enable CPU"));await Task.Delay(2350);w.UpdateLayout();
+            Check(Children<TextBlock>(w.Other).Any(t=>t.Text=="69 °C"),"direct hottest core");
+            Check(ByName("Stop CPU").IsEnabled,"temporary CPU sensor");
+            Snap(w,"thermal-direct");
+            Click(ByName("Stop CPU"));w.UpdateLayout();
+            Check(fakeCpu.Closed,"CPU helper released");
+            Click(w.Settings);w.UpdateLayout();Snap(w,"release-settings");
+            int before=sensorReads;await Task.Delay(2250);
+            Check(before==sensorReads,"no hidden sensor work");
+            var autos=new List<FakeCpu>();
+            w.AutoCpuProbe=_=>{var next=new FakeCpu();autos.Add(next);return Task.FromResult<ICpuReader>(next);};
+            Click(w.Thermal);await WaitUntil(()=>autos.Count>0&&Children<TextBlock>(w.Other).Any(t=>t.Text=="69 °C"));w.UpdateLayout();
+            Console.WriteLine($"Auto CPU starts {autos.Count}, manual requests {cpuStarts}, total samples {sensorReads}, buttons {string.Join(",",Children<Button>(w.Other).Select(b=>b.Content as string))}");
+            Check(autos.Count==1&&cpuStarts==2&&ByName("Stop CPU").IsEnabled,"automatic start without prompt");
+            Snap(w,"thermal-auto");
+            Click(w.Pause);w.UpdateLayout();
+            Check(autos[0].Closed,"paused service released");
+            Click(w.Pause);await WaitUntil(()=>autos.Count>=2);w.UpdateLayout();
+            Check(autos.Count==2&&cpuStarts==2,"automatic restart");
+            Click(ByName("Stop CPU"));await Task.Delay(2200);w.UpdateLayout();
+            Check(autos[1].Closed&&autos.Count==2,"manual stop persists");
+            Click(ByName("Start CPU"));w.UpdateLayout();
+            Check(autos.Count==3&&cpuStarts==2,"manual resume without prompt");
+            Click(w.Settings);w.UpdateLayout();
+            Check(ByName("Remove CPU service").IsEnabled,"account removal control");
+            await WaitUntil(()=>autos[2].Closed,12000);
+            Check(autos[2].Closed&&autos.Count==3,"service idle release");
+            w.AutoCpuProbe=null;
+            Check(ByName("Check now").IsEnabled,"manual update check");Click(w.Thermal);
             Click(w.Pause);w.UpdateLayout();Check(!Children<TextBlock>(w.Other).Any(t=>t.Text=="51 °C"),"clear on pause");Click(w.Pause);
             Click(w.Internet);Snap(w,"internet-ready");Click(ByName("Try example"));Snap(w,"internet-detective");
             var net=Children<GamePlot>(w.Other).Single();
@@ -84,7 +140,9 @@ internal static class GameAutoChecks {
             var ping=Children<CheckBox>(w.Other).Single();ping.IsChecked=false;ping.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Click(ByName("Enable game reports"));
             Check(File.ReadAllText(Path.Combine(folder,"game-mode.txt"))=="games","Opt-in");
-            Snap(w,"games-ready");Click(ByName("Manage games"));
+            Snap(w,"games-ready");
+            if(GameCapture.Bundled)Check(ByName("One-time FPS setup").IsEnabled&&ByName("Allow once").IsEnabled,"explicit FPS options");
+            Click(ByName("Manage games"));
             w.ChangeRule(@"D:\Indie\Space Racer.exe",true);w.ChangeRule(@"D:\Games\Utility.exe",false);
             w.Width=850;w.Height=740;Snap(w,"games-rules");Click(ByName("Manage games"));Click(w.Tray);
             Check(!w.IsVisible,"hidden");
@@ -123,6 +181,9 @@ internal static class GameAutoChecks {
             Click(Children<Button>(w.MatchAlert!).First(x=>x.Content?.ToString()?.StartsWith("Open report")==true));
             w.Width=1290;w.Height=950;Snap(w,"cs2-dashboard");
             w.Width=850;w.Height=650;Snap(w,"cs2-narrow");
+            Click(ByName("Evidence  ▾"));w.UpdateLayout();
+            Check(Children<TextBlock>(w.Other).Any(t=>t.Text=="Why did I lose FPS?"),"short verdict");
+            Click(ByName("Evidence  ▾"));
             Click(Children<Button>(w.Other).First(b=>b.Content?.ToString()?.StartsWith("Worst hitch")==true));
             Click(w.Tray);w.Restore();
             Check(Children<GamePlot>(w.Other).Single().Selected==75,"restore focused hitch");
@@ -161,6 +222,9 @@ internal static class GameAutoChecks {
             keep.IsChecked=true;ClickToggle(keep);
             static void ClickToggle(CheckBox c)=>c.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             w.UpdateLayout();Click(ByName("Open latest"));Snap(w,"games-comparison");
+            var changed=Children<Button>(w.Other).First(b=>b.Content?.ToString()?.StartsWith("What changed on my PC?")==true);
+            Click(changed);w.UpdateLayout();
+            Check(Children<TextBlock>(w.Other).Any(t=>t.IsVisible&&t.Text.StartsWith("GPU at")),"matched cooling comparison");
             Click(w.Thermal);w.UpdateLayout();Click(ByName("Latest game report  ›"));w.UpdateLayout();
             Check(Children<Button>(w.Other).Any(b=>b.Content as string=="Thermal Detective  ↓"),"latest report navigation");
             Click(w.Internet);w.UpdateLayout();Click(ByName("Latest game ping  ›"));Snap(w,"internet-game");

@@ -1,24 +1,47 @@
 # LagTrace
 
-**Your game stuttered. Was it a slow frame or a ping spike?**
+**Find out what happened when your Windows PC froze or your game stuttered.**
 
-LagTrace runs in the Windows tray and gives you a report when you quit a game. Click the worst hitch to see frame times, network latency and background activity on the same timeline. You can also replay desktop freezes and recover recent readings after an interruption.
+Pick a bad second on the timeline. Compare frame times, ping, background activity and hardware readings with the smooth seconds around it. LagTrace runs in the Windows tray and keeps your reports on your PC.
 
-[**Download LagTrace.exe for Windows x64**](https://github.com/nihad-ibrahimov/lagtrace/releases/latest/download/LagTrace.exe) · [Release notes and SHA-256](https://github.com/nihad-ibrahimov/lagtrace/releases/latest) · [User guide](docs/guide.md) · [Report a bug](https://github.com/nihad-ibrahimov/lagtrace/issues/new)
+[**Download LagTrace 0.17.3 for Windows x64**](https://github.com/nihad-ibrahimov/lagtrace/releases/download/v0.17.3/LagTrace.exe) · [Release notes and SHA-256](https://github.com/nihad-ibrahimov/lagtrace/releases/tag/v0.17.3) · [User guide](docs/guide.md) · [Report a bug](https://github.com/nihad-ibrahimov/lagtrace/issues/new)
 
-Portable EXE with .NET included. No account required. The build is unsigned, so Windows may show a publisher warning. [Verify your download](#verify-the-download).
+Portable EXE with .NET included. No account required. Windows may show an unknown publisher warning because this build is unsigned. [Verify your download](#verify-the-download).
+
+> **Using 0.16.1 or earlier?** [Upgrade manually once](#upgrade-from-an-older-version). These versions cannot notify you about this release.
+
+## New in 0.17.3
+
+**Read temperatures without HWiNFO.** Open **Thermal** for CPU package and hottest-core temperatures, GPU temperature and hot spot, and the warmest detected SSD. Hardware and driver support vary. Missing readings appear as **—**.
+
+![The Thermal view with simulated CPU and GPU trends, hot spot delta, SSD temperature and the driver scan control.](docs/images/thermal.png)
+
+*Simulated readings. The GPU is at 67 °C and its hot spot is at 76 °C. The 9 °C difference is measured at the same moment.*
+
+| If you want to… | Try this |
+| --- | --- |
+| Read CPU temperatures without repeated prompts | With [PawnIO](https://pawnio.eu/) installed, choose **Thermal → Set up CPU**. Approve the optional service once. It starts for live readings or game recordings and exits when idle. **Allow once** is available for a single session. |
+| Check whether a driver was busy during a hitch | Select **Scan drivers · 15 s** and reproduce the stutter. The scan ranks DPC and ISR callbacks by duration and requires separate Windows approval. Shared Windows modules can serve several devices, so a peak alone cannot identify the cause. |
+| Investigate an FPS drop | Open **Why did I lose FPS? → Evidence** in a game report. Jump to a dip and compare the readings with smooth play. **What changed on my PC?** compares sessions of the same game. |
+| Capture frames without repeated prompts | Choose **Game & ping → One-time FPS setup**, then sign out and back in. This grants your Windows account tracing access. |
+
+[Sensor compatibility and permissions](docs/guide.md#thermal-detective-in-0130) · [How FPS dips are scored](docs/guide.md#performance-review-in-0173)
+
+## Upgrade from an older version
+
+1. Save any reports you want to keep. Choose **Hide in tray**, right-click the LagTrace icon near the clock and select **Exit**.
+2. Replace the old `LagTrace.exe` with the [new EXE](https://github.com/nihad-ibrahimov/lagtrace/releases/download/v0.17.3/LagTrace.exe). Keep the same name and location so your shortcuts still work.
+3. Open LagTrace and check the version in **Settings**. **Daily check** is enabled by default and looks for stable releases on GitHub. You decide when to download and restart.
+
+## Get your first report
+
+1. Open **Game & ping → Example** for an offline demo, or choose **Enable game reports** to record a session. Choose an FPS option before playing.
+2. Choose **Hide in tray** and launch your game normally. If detection misses it, use **Manage games → Add game EXE**.
+3. Quit the game and click the notification, or select **Game & ping → Open latest**. Choose **Keep on this PC** to retain up to 20 reports across restarts. Otherwise they stay in memory until you exit LagTrace.
 
 ![A simulated CS2 report with FPS, frame time, ping and gateway latency aligned on a single timeline.](docs/images/game-report.png)
 
 *In this simulated match, slow frames occurred in 107 seconds and ping spikes in 13. None overlapped. Select **Worst hitch** to see what was happening on the PC at 01:15.*
-
-## Get your first report
-
-1. Open **Game & ping → Example** for an offline demo, or choose **Enable game reports** to record a session. Windows may request permission for live FPS capture.
-2. Choose **Hide in tray** and launch your game normally. If detection misses it, use **Manage games → Add game EXE**.
-3. Quit the game and click the notification, or select **Game & ping → Open latest**. Choose **Keep on this PC** to retain up to 20 reports across restarts. Otherwise they stay in memory until you exit LagTrace.
-
-**Upgrading?** Save any reports you want to keep. In the old window choose **Hide in tray**, then right-click the LagTrace icon near the clock and select **Exit**. Replace the EXE and open the new copy. If the old process is still running, launching another copy brings the old window back.
 
 ## Investigate a bad second
 
@@ -32,7 +55,7 @@ Portable EXE with .NET included. No account required. The build is unsigned, so 
 
 ## Recover the moments before a freeze
 
-**Black Box** saves up to three minutes of recent readings locally while monitoring. Open **Black Box → Try example** to see the timeline, a possible explanation and a check to try. In v0.16.1, you can move between a recorded game error and its matching session while both are available, or export a redacted CSV.
+**Black Box** saves up to three minutes of recent readings locally while monitoring. Open **Black Box → Try example** to see the timeline, a possible explanation and a check to try. You can move between a recorded game error and its matching session while both are available, or export a redacted CSV.
 
 ![A simulated Black Box timeline shows rising disk latency and memory use before an app stops responding.](docs/images/black-box.png)
 
@@ -72,6 +95,8 @@ The on-device question matcher supports a limited set of English topics. It uses
 - Desktop history stays in plain JSON at `%LOCALAPPDATA%\LagTrace\history.json`. It can contain process names, app versions and your notes. **Keep it private.** Use **Export redacted report** for support and review the text before sharing.
 - Black Box stores up to 12 reports for seven days. Optional game session files may include game and background app names. Local records are unencrypted. [Storage and deletion](docs/guide.md#session-history-in-094)
 - Change tracking is enabled by default. Turn it off and remove the inventory in **Settings**. Startup at sign-in and early notifications are optional.
+- **Daily check** contacts GitHub for release metadata. Reports stay local. Disable it in **Settings** for offline use.
+- **CPU access** is optional. The on-demand service runs as LocalSystem and returns CPU temperatures to the selected account. Uninstall it from **Settings → Remove CPU service**.
 - Monitoring works offline. The optional **Run internet test** button resolves `example.com` and sends five pings to 1.1.1.1. Game & ping contacts your gateway and 1.1.1.1 during manual network tests and automatic game recordings with ping selected. Live frame capture uses [Intel PresentMon 2.6.1](docs/guide.md#game--ping-in-09) and requires Windows trace permissions. No permissions are changed automatically.
 - A stall means the foreground window missed consecutive response checks. Short pauses can slip between samples. A system-wide lockup can stop collection entirely. Simultaneous activity is a clue, and a repeatable test helps establish cause.
 
@@ -89,7 +114,7 @@ Compare the entire hash with the published value. A checksum verifies file integ
 
 ## Build and test
 
-Use Windows x64 and the .NET 10 SDK.
+Use Windows x64 and the .NET 10 SDK. Publishing the single-file build also builds and embeds the CPU service. Building and running the default tests do not install it.
 
 ```powershell
 ./prepare-presentmon.ps1  # skip for offline builds with CSV import only

@@ -149,7 +149,7 @@ internal sealed class GameRun {
     public Guid SessionId {get;}=Guid.NewGuid();
     internal GameTarget? ObservedTarget {get;}
     public GameActivity? Activity {get;}
-    public GameReport FinalReport(){var report=Data.Report();return Activity?.Attach(report)??report;}
+    public GameReport FinalReport(){var report=Data.Report() with {CaptureClock=TracksHardware?Data.Started:0};return Activity?.Attach(report)??report;}
     public bool PingEnabled {get;}
     public bool TracksHardware {get;}
     public bool IsMatch=>Target!=null;

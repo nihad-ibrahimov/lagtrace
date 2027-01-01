@@ -130,8 +130,8 @@ public partial class MainWindow {
         var titleBlock=Text(title,16,Ink,true);
         head.Children.Add(titleBlock);card.Children.Add(head);
         var info=Text(evidence,13,Slate);info.Margin=new(0,2,0,0);card.Children.Add(info);
-        if(hint!=""){var tip=Text(hint,13,Ink);tip.Margin=new(0,5,0,0);card.Children.Add(tip);}
         var extra=new StackPanel{Visibility=Visibility.Collapsed,Margin=new(0,9,0,1)};
+        if(hint!=""){var tip=Text(hint,13,Slate);tip.Margin=new(0,5,0,0);(live?card:extra).Children.Add(tip);}
         if(r.Frames>0)extra.Children.Add(Text($"{r.Frames:N0} frame intervals on the busiest swap chain. "+
             (double.IsFinite(r.Threshold)?$"Hitches exceed {r.Threshold:0.#} ms. ":"Need 30 intervals to flag hitches. ")+
             "1% and 0.1% lows require 100 and 1,000 intervals.",13,Slate));
@@ -207,13 +207,19 @@ public partial class MainWindow {
             if(!live&&r.Thermals.Length>0&&r.Thermals.FirstOrDefault(t=>t.Second==p.Second) is {} sample){
                 if(sample.CpuC!=null)parts.Add("CPU "+Metric(sample.CpuC," °C"));
                 if(sample.GpuC!=null)parts.Add("GPU "+Metric(sample.GpuC," °C"));
+                if(sample.CoreMax!=null)parts.Add("Core "+Metric(sample.CoreMax," °C"));
+                if(sample.GpuHot!=null)parts.Add("Hot spot "+Metric(sample.GpuHot," °C"));
+                if(sample.SsdC!=null)parts.Add("SSD "+Metric(sample.SsdC," °C"));
+                if(sample.Vram!=null)parts.Add("VRAM "+Metric(sample.Vram,"%"));
             }
+            if(p.Dpc>=3)parts.Add("DPC "+Metric(p.Dpc,"%"));
             read.Text=string.Join("  ·  ",parts.Select(s=>s.Replace(" ","\u00a0")));
         }
         void Modes(){foreach(var (span,b) in buttons)Highlight(b,span==plot.WindowSeconds);}
         Modes();Inspect(null);
         plot.Inspect+=Inspect;plot.SelectionChanged+=Modes;
         if(!live&&!standalone) {
+            DriverOverlap(panel,r,plot,card);
             GameAutopsy(panel,r,plot,card,keys);
             if(r.Thermals.Length>0)ThermalReport(panel,r,plot,card,keys);
             ActivityPanel(panel,r,plot,card);
@@ -316,6 +322,7 @@ public partial class MainWindow {
             RightSide(row,Bubble(Duration(run?.Data.Elapsed??r.Points.Length),Accent));
             row.Children.Add(Text(run==null?label:"Live performance",16,Ink,true));panel.Children.Add(row);
         }
+        if(run==null&&r.Frames>0)ReviewCard(panel,r);
         MetricsRow(panel,r);
         if(viewingMatch is {} match)ComparePrevious(panel,match);
         if(run==null)ReportFinding(panel,r);

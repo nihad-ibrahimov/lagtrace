@@ -60,6 +60,7 @@ public partial class MainWindow
     }
     void OpenHistory(object sender,RoutedEventArgs e)=>ShowPage(Logs);
     void ShowPage(Button page) {
+        driverCard=null;ssdTemperature=null;liveSensors=null;
         viewingMatch=null;ReportActions.Children.Clear();
         section=Section.Main;
         ReleaseDetails();

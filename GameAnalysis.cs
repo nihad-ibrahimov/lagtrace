@@ -7,6 +7,8 @@ internal struct FrameBin {
     public int Count,Hitches;
 }
 internal record GamePoint(int Second,double? Peak,double? Gateway,double? Internet,double? Cpu,int Hitches,bool PingSpike,bool GatewaySpike) {
+    public double? Dpc {get;init;}
+    public double? Interrupt {get;init;}
     public double? Memory {get;init;}
     public double? Disk {get;init;}
     public int Count {get;init;}
@@ -33,15 +35,18 @@ internal record LinkStats(double? Median,double? Jitter,int Sent,int Lost,int Er
 }
 internal record GameReport(GamePoint[] Points,int Frames,double? Fps,double? Low1,double? Low01,
     double Threshold,LinkStats Gateway,LinkStats Internet,string Summary,string Detail) {
+    [System.Text.Json.Serialization.JsonIgnore] public long CaptureClock {get;init;}
+    public string? Driver {get;init;}
+    public string? Adapter {get;init;}
     public ThermalSample[] Thermals {get;init;}=[];
     public HitchActivity? Background {get;init;}
     public IEnumerable<string> Export() {
-        yield return "Second,Frames,AverageFPS,PeakFrameMs,Hitches,CpuPercent,GatewayMs,InternetMs,GatewaySpike,InternetSpike,MemoryPercent,DiskBusyPercent"+(Thermals.Length>0?ThermalSample.Columns:"");
+        yield return "Second,Frames,AverageFPS,PeakFrameMs,Hitches,CpuPercent,GatewayMs,InternetMs,GatewaySpike,InternetSpike,MemoryPercent,DiskBusyPercent,DpcPercent,InterruptPercent"+(Thermals.Length>0?ThermalSample.Columns:"");
         static string Cell(double? ms)=>ms switch {null=>"", -1=>"timeout", -2=>"error", _=>ms.Value.ToString("0.###",CultureInfo.InvariantCulture)};
         int i=0;
         foreach(var p in Points) {
-            string extra=Thermals.Length==0?"":i<Thermals.Length&&Thermals[i].Second==p.Second?","+Thermals[i++].Csv(Cell):new string(',',12);
-            yield return string.Join(",",p.Second,p.Count,Cell(p.Fps),Cell(p.Peak),p.Hitches,Cell(p.Cpu),Cell(p.Gateway),Cell(p.Internet),p.GatewaySpike,p.PingSpike,Cell(p.Memory),Cell(p.Disk))+extra;
+            string extra=Thermals.Length==0?"":i<Thermals.Length&&Thermals[i].Second==p.Second?","+Thermals[i++].Csv(Cell):ThermalSample.Blanks;
+            yield return string.Join(",",p.Second,p.Count,Cell(p.Fps),Cell(p.Peak),p.Hitches,Cell(p.Cpu),Cell(p.Gateway),Cell(p.Internet),p.GatewaySpike,p.PingSpike,Cell(p.Memory),Cell(p.Disk),Cell(p.Dpc),Cell(p.Interrupt))+extra;
         }
     }
     public int Hitches=>Points.Sum(p=>p.Hitches);
@@ -62,7 +67,7 @@ internal sealed class GameData {
     readonly object gate=new();
     readonly Dictionary<string,StreamStats> streams=new();
     readonly double?[] gateway,internet;
-    readonly record struct HostSample(double? Cpu,double? Memory,double? Disk);
+    readonly record struct HostSample(double? Cpu,double? Memory,double? Disk,double? Dpc,double? Interrupt);
     readonly HostSample[] host;
     public int Capacity {get;}
     public GameData(bool match=false) {
@@ -70,11 +75,12 @@ internal sealed class GameData {
         gateway=new double?[Capacity];internet=new double?[Capacity];host=new HostSample[Capacity];
     }
     readonly List<ThermalSample> thermals=[];
-    public void AddThermal(ThermalSample sample) {
+    string? driver,adapter;
+    public void AddThermal(ThermalSample sample,string? version=null,string? device=null) {
         if(!sample.Valid(Capacity))return;
         lock(gate) {
             if(thermals.Count>0&&sample.Second<=thermals[^1].Second)return;
-            thermals.Add(sample);last=Math.Max(last,sample.Second);
+            driver??=version;adapter??=device;thermals.Add(sample);last=Math.Max(last,sample.Second);
         }
     }
     int rows,last;
@@ -100,11 +106,13 @@ internal sealed class GameData {
             rows++;last=Math.Max(last,second);
         }
     }
-    public void SystemSample(int second,double value,double? memory=null,double? disk=null) {
+    public void SystemSample(int second,double value,double? memory=null,double? disk=null,Latency? delays=null) {
         if(second<0||second>=Capacity||!(value>=0&&value<=100))return;
         lock(gate){
             host[second]=new(value,memory is >=0 and <=100?Math.Round(memory.Value,2):null,
-                disk is >=0 and <=100?Math.Round(disk.Value,2):null);
+                disk is >=0 and <=100?Math.Round(disk.Value,2):null,
+                delays?.Dpc is >=0 and <=100?Math.Round(delays.Dpc.Value,2):null,
+                delays?.Interrupt is >=0 and <=100?Math.Round(delays.Interrupt.Value,2):null);
             last=Math.Max(last,second);
         }
     }
@@ -122,7 +130,7 @@ internal sealed class GameData {
             if(t!=null&&Math.Abs(Elapsed-t.Second)>4)t=null;
             int i=newPing;newPing=-1;
             return new(peak>0?peak:null,t?.CpuLimited==true||t?.GpuLimited==true,t?.CpuC,t?.GpuC,
-                i<0?null:gateway[i],i<0?null:internet[i]);
+                i<0?null:gateway[i],i<0?null:internet[i],t?.CoreMax,t?.GpuHot,t?.SsdC);
         }
     }
     public GameReport Report() {
@@ -154,7 +162,7 @@ internal sealed class GameData {
         double threshold=n<30?double.PositiveInfinity:Math.Max(33.33,2.5*(At((n-1)/2)+At(n/2))/2);
         foreach(var (key,count) in tails)if(key.ms>threshold)bins[key.second].Hitches+=count;
         var a=LinkStats.Measure(lan);var b=LinkStats.Measure(wan);
-        var points=bins.Select((v,i)=>new GamePoint(i,v.Count==0?null:v.Peak,lan[i],wan[i],usage[i].Cpu,v.Hitches,b.Spike(wan[i]),a.Spike(lan[i])) { Count=v.Count,TotalMs=v.Total,Memory=usage[i].Memory,Disk=usage[i].Disk }).ToArray();
+        var points=bins.Select((v,i)=>new GamePoint(i,v.Count==0?null:v.Peak,lan[i],wan[i],usage[i].Cpu,v.Hitches,b.Spike(wan[i]),a.Spike(lan[i])) { Count=v.Count,TotalMs=v.Total,Memory=usage[i].Memory,Disk=usage[i].Disk,Dpc=usage[i].Dpc,Interrupt=usage[i].Interrupt }).ToArray();
         int slow=points.Count(p=>p.Hitches>0),spikes=points.Count(p=>p.PingSpike);
         int overlap=points.Count(p=>p.Hitches>0&&p.PingSpike);
         int both=points.Count(p=>p.GatewaySpike&&p.PingSpike);
@@ -176,7 +184,7 @@ internal sealed class GameData {
             if(spikes>0)detail+=a.Sent-a.Lost<5?"Gateway comparison unavailable.":
                 both>0?$"Gateway also spiked in {both} s. Check the local link first.":"No matching gateway spike recorded.";
         }
-        return new(points,n,n==0?null:1000d*n/bins.Sum(v=>v.Total),Low(100),Low(1000),threshold,a,b,summary,detail){Thermals=sensors};
+        return new(points,n,n==0?null:1000d*n/bins.Sum(v=>v.Total),Low(100),Low(1000),threshold,a,b,summary,detail){Thermals=sensors,Driver=driver,Adapter=adapter};
     }
     public static GameReport ExampleReport(GameData data) {
         var test=new GameActivity(1,0);
@@ -194,7 +202,9 @@ internal sealed class GameData {
         var data=new GameData();
         for(int i=0;i<90;i++) {
             data.Ping(i,i==51?66:2+i%3,i switch{22=>118,51=>143,70=>-1,_=>25+5*Math.Sin(i*.5)+i%4});
-            if(i%2==0)data.AddThermal(new(i,65+i/9,3800,45,2200,false,68+i/5,i is >=50 and <=56?1300:1900,150,null,57,i is >=50 and <=56,90));
+            if(i%2==0)data.AddThermal(new(i,65+i/9,3800,45,2200,false,68+i/5,i is >=50 and <=56?1300:1900,150,null,57,i is >=50 and <=56,90,
+                CoreMax:69+i/9,GpuHot:78+i/5+(i is >=50 and <=56?8:0),BusyCore:74,CoreIndex:3,
+                VramMiB:5400+i,CapacityMiB:8192,GpuPowerCap:false,Supply:1));
             data.SystemSample(i,i==51?98:37+i%15,68,i==51?79:9);
             double t=0;
             while(t<1000) {

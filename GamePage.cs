@@ -179,6 +179,7 @@ public partial class MainWindow {
                 StopGame();ShowGame();RefreshStatus();
             },Accent);
         }
+        if(gameRun is {TracksHardware:true})DriverControls(Other);
         if(latestMatch!=null&&ReferenceEquals(latestMatch.Result,gameResult)&&gameRun==null){gameView=null;return;}
         gameView=new StackPanel();
         Other.Children.Add(gameView);

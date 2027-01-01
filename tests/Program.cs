@@ -4,6 +4,25 @@ if(args is ["--box-host",var tokenId,var phase]){BlackBoxChecks.Host(Guid.ParseE
 if(args is ["--box-child",var boxRoot]){await BlackBoxChecks.Child(boxRoot);return;}
 if(args is ["--box-exit"]){Console.ReadLine();Environment.Exit(unchecked((int)0xC0000005));return;}
 if(args is ["--black-box"]){await BlackBoxChecks.Run();return;}
+if(args is ["--cpu-temperatures",var cpuPipe,var cpuOwner]){await CpuReader.Serve(cpuPipe,cpuOwner);return;}
+if(args is ["--cpu-live"] or ["--cpu-standard"]) {
+    using var reader=await CpuReader.Start(default,args[0]=="--cpu-live");
+    for(int i=0;i<3;i++){
+        var heat=await reader.Read(default);
+        Console.WriteLine(heat);
+        if(args[0]=="--cpu-live"&&!heat.Any)Environment.ExitCode=1;
+        if(i<2)await Task.Delay(2000);
+    }
+    return;
+}
+if(args is ["--driver-scan",var channel,var owner]){await DriverScan.Serve(channel,owner);return;}
+if(args is ["--driver-live"]) {
+    var report=await DriverScan.Start(default,()=>Console.WriteLine("15 second trace connected"));
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(report));
+    if(report.Hits.Length==0)Environment.ExitCode=1;
+    return;
+}
+if(args is ["--driver-probe"]){Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(await DriverScan.Start(default,()=>Console.WriteLine("Trace connected"),false)));return;}
 if(args is ["--profile-worker"]){ProfileWorker.Serve();return;}
 if(args is ["--game-fps",var name,var parent]){await GameFrames.Serve(name,parent);return;}
 if(args is ["--profile-parent",var targetPath]){await ProfileChecks.Parent(targetPath);return;}
@@ -14,7 +33,28 @@ if(args.Contains("--game-auto")){await GameAutoChecks.Run();return;}
 if(args.Contains("--footprint")){Footprint.Run(args.Contains("--software"));return;}
 if(args.Contains("--bench")){MonitorBench.Run();return;}
 if(args.Contains("--integration")){StallIntegration.Run();return;}
-if(args.Contains("--thermal-device")){using var sensor=new ThermalSensors();for(int i=0;i<3;i++){await Task.Delay(1100);Console.WriteLine(sensor.Read(i));}return;}
+if(args.Contains("--direct-device")||args.Contains("--thermal-device")){using var sensor=new ThermalSensors();for(int i=0;i<3;i++){await Task.Delay(1100);Console.WriteLine(sensor.Read(i,!args.Contains("--direct-device")));}return;}
+if(args is ["--package-update",var oldExe,var newExe]){await ReviewChecks.Portable(oldExe,newExe);return;}
+if(args.Contains("--release-feed")) {
+    using var http=new System.Net.Http.HttpClient();
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("LagTrace/"+Release.Current);
+    var json=await http.GetStringAsync("https://api.github.com/repos/nihad-ibrahimov/lagtrace/releases/latest");
+    var live=Release.Parse(json,new Version(0,8,0))??throw new InvalidOperationException("Missing asset");
+    var folder=Directory.CreateTempSubdirectory("LagTraceFeed");
+    try {
+        var path=Path.Combine(folder.FullName,"LagTrace.exe.download");
+        await live.DownloadTo(path,default);
+        Console.WriteLine($"Verified published asset {live.Version} · {live.Bytes} bytes · SHA-256, EXE metadata and redirect passed. Not executed.");
+    } finally {folder.Delete(true);}
+    return;
+}
+if(args.Contains("--ssd")){foreach(var disk in await DiskReading.Scan(CancellationToken.None))Console.WriteLine(disk.Caption);return;}
+if(args is ["--direct-bench"]){await DirectChecks.Bench();return;}
+if(args is ["--service-live"]){await ServiceChecks.Live();return;}
+await ServiceChecks.Run();
+DirectChecks.Run();
+DriverChecks.Run();
+await ReviewChecks.Run();
 ThermalChecks.Run();
 AutopsyChecks.Run();
 InternetChecks.Run();

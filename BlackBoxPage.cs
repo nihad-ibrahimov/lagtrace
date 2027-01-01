@@ -110,6 +110,10 @@ public partial class MainWindow {
             Explain("What happened?",result.What,Alert);
             Explain("What likely caused it?",result.Why,gatewayGold);
             Explain("How can I fix it?",result.Fix,Accent);
+            if(trace.Samples.Any(p=>p.CoreMax!=null||p.GpuHot!=null)) {
+                var peak=Text($"Sampled peaks   ·   Hottest core  {Metric(trace.Samples.Max(p=>p.CoreMax)," °C")}    GPU hot spot  {Metric(trace.Samples.Max(p=>p.GpuHot)," °C")}",13,pingBlue);
+                peak.Margin=new(0,10,0,0);panel.Children.Add(peak);
+            }
             var time=ReportCard(Other,new(20,15,20,16));
             var header=new DockPanel{Margin=new(0,0,0,12)};
             if(trace.Kind==BoxKind.Stall&&!boxExample&&engine.Data.Events.LastOrDefault(i=>!i.Manual&&i.Replay?.First==trace.At&&i.Snapshot.App==trace.App) is {} replayItem)
@@ -134,8 +138,8 @@ public partial class MainWindow {
                 bool open=readings.Visibility!=Visibility.Visible;
                 if(open&&readings.Children.Count==0) {
                     static string Ping(double? v)=>v switch {-1=>"lost",-2=>"error",_=>v?.ToString("0.#")??""};
-                    var lines=trace.Samples.Select(s=>$"{s.At.ToLocalTime():HH:mm:ss}  {s.Cpu,6:0.#}  {s.Ram,6:0.#}  {s.Disk,6:0.#}  {s.DiskMs,8:0.#}  {s.Peak,9:0.#}  {s.CpuC,5:0.#}  {s.GpuC,5:0.#}  {Ping(s.Lan),6}  {Ping(s.Wan),6}  {(s.Thermal?"Yes":"")}");
-                    var raw=Text("Time        CPU%    RAM%   Disk%   Disk ms   Frame ms  CPU°C  GPU°C  LAN ms  WAN ms  Limit\n"+string.Join("\n",lines),13,Slate);
+                    var lines=trace.Samples.Select(s=>$"{s.At.ToLocalTime():HH:mm:ss}  {s.Cpu,6:0.#}  {s.Ram,6:0.#}  {s.Disk,6:0.#}  {s.DiskMs,8:0.#}  {s.Peak,9:0.#}  {s.CpuC,5:0.#}  {s.GpuC,5:0.#}  {s.CoreMax,6:0.#}  {s.GpuHot,6:0.#}  {s.SsdC,6:0.#}  {Ping(s.Lan),6}  {Ping(s.Wan),6}  {(s.Thermal?"Yes":"")}");
+                    var raw=Text("Time        CPU%    RAM%   Disk%   Disk ms   Frame ms  CPU°C  GPU°C  Core°C  Hot°C   SSD°C   LAN ms  WAN ms  Limit\n"+string.Join("\n",lines),13,Slate);
                     raw.FontFamily=new FontFamily("Consolas");raw.Margin=new(0,12,0,0);raw.TextWrapping=TextWrapping.NoWrap;
                     readings.Children.Add(new ScrollViewer {Content=raw,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled});
                 }

@@ -3,15 +3,27 @@ namespace LagTrace;
 // Null means the device didn't report this channel. Never infer a hardware flag from a temperature.
 internal sealed record ThermalSample(int Second,double? CpuC=null,double? CpuMHz=null,double? CpuW=null,
     double? CpuRpm=null,bool? CpuLimited=null,double? GpuC=null,double? GpuMHz=null,double? GpuW=null,
-    double? GpuRpm=null,double? GpuFanPercent=null,bool? GpuLimited=null,double? GpuLoad=null) {
+    double? GpuRpm=null,double? GpuFanPercent=null,bool? GpuLimited=null,double? GpuLoad=null,
+    double? CoreMax=null,double? GpuHot=null,double? BusyCore=null,int? CoreIndex=null,
+    double? VramMiB=null,double? CapacityMiB=null,bool? GpuPowerCap=null,bool? CpuPowerCap=null,
+    int Supply=0,bool? Saver=null,double? SsdC=null,bool SharedLive=false,bool SharedHot=false,
+    bool DirectPackage=false,bool DirectCore=false,bool NativeHot=false,bool DirectSsd=false) {
+    public double? Spread=>GpuHot>=GpuC?Math.Round(GpuHot.Value-GpuC.Value,1):null;
+    public double? Vram=>CapacityMiB>0&&VramMiB<=CapacityMiB?100*VramMiB/CapacityMiB:null;
     public bool Valid(int length)=>Second>=0&&Second<length&&CpuC is null or >0 and <=150&&GpuC is null or >0 and <=150&&
+        SsdC is null or >0 and <=150&&CoreMax is null or >0 and <=150&&GpuHot is null or >0 and <=150&&
+        BusyCore is null or >=0 and <=100&&CoreIndex is null or >=0 and <65536&&Supply is >=0 and <=2&&
+        VramMiB is null or >=0 and <=1048576&&CapacityMiB is null or >0 and <=1048576&&!(VramMiB>CapacityMiB)&&
         CpuMHz is null or >0 and <=20000&&GpuMHz is null or >0 and <=20000&&
         CpuW is null or >=0 and <=3000&&GpuW is null or >=0 and <=3000&&
         CpuRpm is null or >=0 and <=60000&&GpuRpm is null or >=0 and <=60000&&
         GpuFanPercent is null or >=0 and <=200&&GpuLoad is null or >=0 and <=100;
-    public const string Columns=",CpuTempC,CpuMHz,CpuWatts,CpuFanRPM,CpuThermalLimit,GpuTempC,GpuMHz,GpuWatts,GpuFanRPM,GpuFanPercent,GpuThermalLimit,GpuLoadPercent";
+    public const string Columns=",CpuTempC,CpuMHz,CpuWatts,CpuFanRPM,CpuThermalLimit,GpuTempC,GpuMHz,GpuWatts,GpuFanRPM,GpuFanPercent,GpuThermalLimit,GpuLoadPercent,HottestCoreC,GpuHotspotC,GpuDeltaC,BusiestThreadPercent,LogicalCpu,UsedMiB,TotalMiB,GpuPowerCap,CpuPowerCap,PowerSource,Saver,HottestSsdC";
+    public static readonly string Blanks=new(',',Columns.Count(c=>c==','));
     public string Csv(Func<double?,string> cell)=>string.Join(",",cell(CpuC),cell(CpuMHz),cell(CpuW),cell(CpuRpm),
-        CpuLimited,cell(GpuC),cell(GpuMHz),cell(GpuW),cell(GpuRpm),cell(GpuFanPercent),GpuLimited,cell(GpuLoad));
+        CpuLimited,cell(GpuC),cell(GpuMHz),cell(GpuW),cell(GpuRpm),cell(GpuFanPercent),GpuLimited,cell(GpuLoad),cell(CoreMax),
+        cell(GpuHot),cell(Spread),cell(BusyCore),CoreIndex,cell(VramMiB),cell(CapacityMiB),GpuPowerCap,CpuPowerCap,
+        Supply==0?"":Signals.Power(Supply),Saver,cell(SsdC));
 }
 internal sealed record ClockDrop(int Second,double Before,double After) {
     internal double Loss=>100*(1-After/Before);

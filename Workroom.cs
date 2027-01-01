@@ -120,6 +120,13 @@ public partial class MainWindow {
         Tiles(panel,("Disk response",Value(d=>d.DiskMs," ms"),Ink),("DPC time",Value(d=>d.Dpc,"%"),Ink),("Interrupt time",Value(d=>d.Interrupt,"%"),Ink));
         Tiles(panel,("CPU queue",Value(d=>d.Queue,""),Ink),("Paging reads",Value(d=>d.Reads," / s"),Ink));
         panel.Children.Add(Text("DPC and interrupt values measure CPU time. Disk response is an interval average.",12,Slate));
+        var scan=Segment("Driver scan  ›",()=>{ShowPage(Thermal);driverCard?.BringIntoView();});
+        scan.Foreground=pingBlue;scan.HorizontalAlignment=HorizontalAlignment.Left;panel.Children.Add(scan);
+        if(lastScan!=null&&rows.Length>0) {
+            var start=rows.Min(x=>x.At).AddSeconds(-1);var end=rows.Max(x=>x.At).AddSeconds(1);
+            var hits=lastScan.Peaks().Where(h=>AtDriverPeak(h)>=start&&AtDriverPeak(h)<=end).Take(1).ToArray();
+            if(hits.Length>0)panel.Children.Add(Text($"Nearby peak   ·   {hits[0].Module}   {hits[0].PeakUs:0.#} µs",13,Ink));
+        }
     }
     void ShowNetwork() {
         ToolPage(Section.Network,"Network","Adapter readings stay local. Use the optional internet test only when you want to contact external services.");

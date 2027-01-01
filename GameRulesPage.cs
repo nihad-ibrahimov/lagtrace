@@ -5,11 +5,6 @@ public partial class MainWindow {
     void RuleControls(Panel parent) {
         var box=new StackPanel();
         parent.Children.Add(new Border{Child=box,Background=chartWell,CornerRadius=new(8),Margin=new(0,13,0,0),Padding=new(14,12,14,12)});
-        if(!LocalAccess&&GameCapture.Bundled) {
-            var ask=new CheckBox{IsChecked=askAtSignIn,Content=Text("Ask for Windows FPS access when LagTrace starts in the tray",13,Ink),
-                VerticalContentAlignment=VerticalAlignment.Center,Margin=new(0,0,0,12)};
-            ask.Click+=(_,_)=>{askAtSignIn=ask.IsChecked==true;SavePing();};box.Children.Add(ask);
-        }
         var row=Across();
         row.Children.Add(ActionButton("Add game EXE",()=>PickRule(true),true));
         var ignore=ActionButton("Ignore EXE",()=>PickRule(false));ignore.Margin=new(8,0,0,0);row.Children.Add(ignore);
