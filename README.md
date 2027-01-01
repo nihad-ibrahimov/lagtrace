@@ -1,5 +1,7 @@
 # LagTrace
 
+[![LagTrace EXE downloads across all releases](https://img.shields.io/github/downloads/nihad-ibrahimov/lagtrace/LagTrace.exe?displayAssetName=false&label=EXE%20downloads&color=087f70)](https://github.com/nihad-ibrahimov/lagtrace/releases)
+
 **Find out what happened when your Windows PC froze or your game stuttered.**
 
 Pick a bad second on the timeline. Compare frame times, ping, background activity and hardware readings with the smooth seconds around it. LagTrace runs in the Windows tray and keeps your reports on your PC.
