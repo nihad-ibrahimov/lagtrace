@@ -7,7 +7,7 @@ internal sealed record ThermalSample(int Second,double? CpuC=null,double? CpuMHz
     double? CoreMax=null,double? GpuHot=null,double? BusyCore=null,int? CoreIndex=null,
     double? VramMiB=null,double? CapacityMiB=null,bool? GpuPowerCap=null,bool? CpuPowerCap=null,
     int Supply=0,bool? Saver=null,double? SsdC=null,bool SharedLive=false,bool SharedHot=false,
-    bool DirectPackage=false,bool DirectCore=false,bool NativeHot=false,bool DirectSsd=false) {
+    bool DirectPackage=false,bool DirectCore=false,bool NativeHot=false,bool DirectSsd=false,bool Radeon=false) {
     public double? Spread=>GpuHot>=GpuC?Math.Round(GpuHot.Value-GpuC.Value,1):null;
     public double? Vram=>CapacityMiB>0&&VramMiB<=CapacityMiB?100*VramMiB/CapacityMiB:null;
     public bool Valid(int length)=>Second>=0&&Second<length&&CpuC is null or >0 and <=150&&GpuC is null or >0 and <=150&&

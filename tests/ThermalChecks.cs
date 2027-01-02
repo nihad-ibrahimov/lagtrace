@@ -51,6 +51,23 @@ internal static class ThermalChecks {
         var hot=ThermalSensors.Shared(v,empty,true,now);
         Check(hot is {CoreMax:93,GpuHot:91,Spread:17,CpuPowerCap:true,GpuPowerCap:true},"hot readings and exclusions");
         var nv=empty with {GpuC=61};
+        Name(336,"GPU [#1]: AMD Radeon RX 6700 XT");
+        var rx=nv with {Radeon=true};
+        Check(ThermalSensors.Shared(v,rx,false,now,"amd radeon rx 6700 xt") is {GpuC:74,GpuHot:91,SharedHot:true,Spread:17},"same Radeon fallback pair");
+        Check(ThermalSensors.Shared(v,rx,false,now,"amd radeon rx 6750 xt") is {GpuC:61,GpuHot:null},"wrong Radeon");
+        var nativeRx=rx with {GpuHot=79,NativeHot=true,GpuLoad=94};
+        Check(ThermalSensors.Shared(v,nativeRx,false,now,"amd radeon rx 6700 xt") is {GpuC:61,GpuHot:79,SharedHot:false,GpuLoad:94,GpuMHz:1900},"direct Radeon priority");
+        Reading(5,1,1,"GPU Temperature","°C",0);
+        Check(ThermalSensors.Shared(v,rx,false,now,"amd radeon rx 6700 xt") is {GpuC:61,GpuHot:null,SharedHot:false},"no mixing timestamps");
+        Reading(5,1,1,"GPU Temperature","°C",74);
+        Reading(14,1,1,"GPU Hot Spot Temperature","°C",68);
+        Check(ThermalSensors.Shared(v,rx,false,now,"amd radeon rx 6700 xt") is
+            {GpuC:61,GpuHot:null,SharedHot:false,Spread:null},"reject inverted pair without overwriting direct Radeon");
+        Reading(14,1,1,"GPU Hot Spot Temperature","°C",91);
+        Name(600,"GPU [#0]: AMD Radeon RX 6700 XT");
+        Check(ThermalSensors.Shared(v,rx,false,now,"amd radeon rx 6700 xt") is
+            {GpuC:61,GpuHot:null,GpuMHz:null,GpuW:null,GpuLoad:null},"ambiguous Radeon adapters");
+        Name(600,"Mainboard");
         Name(336,"GPU [#1]: NVIDIA GeForce RTX 4060 Laptop GPU");
         Check(ThermalSensors.Shared(v,nv,false,now,"nvidia geforce rtx 4060 laptop gpu") is {GpuC:74,GpuHot:91,Spread:17},"same NVIDIA adapter");
         Check(ThermalSensors.Shared(v,nv,false,now,"other").GpuHot==null,"hybrid laptop guard");

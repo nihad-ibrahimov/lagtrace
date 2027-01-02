@@ -3,7 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls.Primitives;
 using Frame=LagTrace.Frame;
-internal static class GameAutoChecks {
+internal static partial class GameAutoChecks {
     sealed class FakeCpu : ICpuReader {
         public bool Closed;
         public Task<CpuHeat> Read(CancellationToken token)=>Task.FromResult(new CpuHeat(61,69));
@@ -51,6 +51,7 @@ internal static class GameAutoChecks {
         int id=0;
         var fakeCpu=new FakeCpu();
         int cpuStarts=0,sensorReads=0;
+        bool simulateRadeon=false;
         var w=new MainWindow(Path.Combine(folder,"history.json")){
             CpuProbe=_=>++cpuStarts==1?Task.FromException<ICpuReader>(new System.ComponentModel.Win32Exception(1223)):Task.FromResult<ICpuReader>(fakeCpu),
             DriverProbe=(cancel,started)=>{
@@ -59,7 +60,9 @@ internal static class GameAutoChecks {
                     .Append(new DriverHit("testdevice.sys","ISR",12,550,1200,System.Diagnostics.Stopwatch.GetTimestamp())).ToArray();
                 return Task.FromResult(new DriverReport(hits,0,0,18));
             },
-            SensorProbe=sec=>{Interlocked.Increment(ref sensorReads);return new(sec,58,3740,GpuC:51,GpuMHz:1470,GpuW:10.5,GpuLimited:false,
+            SensorProbe=sec=>{Interlocked.Increment(ref sensorReads);
+                if(Volatile.Read(ref simulateRadeon))return DirectChecks.RxSample(sec);
+                return new(sec,58,3740,GpuC:51,GpuMHz:1470,GpuW:10.5,GpuLimited:false,
                 CoreMax:64,GpuHot:67,BusyCore:82,CoreIndex:2,VramMiB:4096,CapacityMiB:8192,Supply:1,SsdC:49,DirectSsd:true,NativeHot:true);},
             SimulateLimitedAccess=true,DetectGame=()=>id==0?null:new(id,1,id==91?"Counter-Strike 2":"VALORANT"),IsGameAlive=t=>id==t.Pid,ShowActivated=false,Opacity=0,HiddenTestPopup=true,ShowInTaskbar=false
         };
@@ -86,9 +89,29 @@ internal static class GameAutoChecks {
             Click(ByName("Scan drivers · 15 s"));w.UpdateLayout();
             Check(Children<TextBlock>(w.Other).Any(t=>t.Text.Contains("testdevice.sys")),"device shown after shared modules");
             Click(ByName("Show top 7  ▾"));w.UpdateLayout();Click(ByName("Show fewer  ▴"));
+            Volatile.Write(ref simulateRadeon,true);
+            w.CpuAccessPreview=new(false,false,true,true);
+            Click(w.Settings);w.UpdateLayout();
+            Check(ByName("Set up CPU").IsEnabled,"settings setup on clean PC");
+            Click(w.Thermal);w.UpdateLayout();
+            Check(ByName("Set up CPU").IsEnabled&&Children<TextBlock>(w.Other).Any(t=>t.Text.Contains("signed PawnIO")),"clean PC setup hint");
+            Check(!Children<Button>(w.Other).Any(b=>b.Content as string is "Allow once" or "Enable CPU"),"no unusable manual option");
+            await WaitUntil(()=>Children<TextBlock>(w.Other).Any(t=>t.Text=="GPU · Radeon"));
+            foreach(string expected in new[]{"GPU · Radeon","65 °C","82 °C","17 °C","50%"})
+                Check(Children<TextBlock>(w.Other).Any(t=>t.Text==expected),"Radeon UI "+expected);
+            Check(Children<TextBlock>(w.Other).Any(t=>t.Text.StartsWith("GPU load")&&t.Text.Contains("91%")),"Radeon load");
+            Snap(w,"thermal-first-run");
+            Volatile.Write(ref simulateRadeon,false);
+            w.CpuAccessPreview=new(true,false,true,true);
+            Click(w.Settings);Click(w.Thermal);w.UpdateLayout();
+            Check(ByName("Set up CPU").IsEnabled&&ByName("Allow once").IsEnabled&&cpuStarts==0,"driver already installed");
+            w.CpuAccessPreview=null;
+            Click(w.Settings);Click(w.Thermal);w.UpdateLayout();
             Click(ByName("Enable CPU"));w.UpdateLayout();
             Check(Children<TextBlock>(w.Other).Any(t=>t.Text=="CPU access declined."),"CPU denial handled");
-            Click(ByName("Enable CPU"));await Task.Delay(2350);w.UpdateLayout();
+            Click(ByName("Enable CPU"));
+            await WaitUntil(()=>Children<TextBlock>(w.Other).Any(t=>t.Text=="69 °C"));
+            w.UpdateLayout();
             Check(Children<TextBlock>(w.Other).Any(t=>t.Text=="69 °C"),"direct hottest core");
             Check(ByName("Stop CPU").IsEnabled,"temporary CPU sensor");
             Snap(w,"thermal-direct");

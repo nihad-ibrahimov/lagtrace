@@ -33,15 +33,16 @@ internal static class CpuService {
         return key?.GetValue("ImagePath",null,RegistryValueOptions.DoNotExpandEnvironmentNames) is string path&&
             string.Equals(path,Command(sid),StringComparison.OrdinalIgnoreCase);
     }
-    internal static async Task<bool> Change(bool add) {
-        if(!Bundled)return false;
+    internal static async Task<int> Change(bool add,bool includeDriver) {
+        if(!Bundled)return 2;
         var sid=Account();
-        if(!CpuProtocol.UserSid(sid))return false;
-        using var p=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,$"--cpu-setup {(add?"install":"remove")} {sid}") {
+        if(!CpuProtocol.UserSid(sid))return 2;
+        var operation=!add?"remove":includeDriver?"install-with-driver":"install";
+        using var p=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,$"--cpu-setup {operation} {sid}") {
             Verb="runas",UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Environment.SystemDirectory
         })??throw new IOException();
         await p.WaitForExitAsync();
-        return p.ExitCode==0&&Installed==add;
+        return p.ExitCode!=0?p.ExitCode:Installed==add?0:11;
     }
 
     sealed class Handle:SafeHandleZeroOrMinusOneIsInvalid {
@@ -72,18 +73,22 @@ internal static class CpuService {
         return state;
     }
 
-    // Only the two built-in operations are accepted. No input paths or service commands.
+    // Service-only requests never install the driver, even if it disappeared mid-setup.
     public static int Configure(string operation,string sid) {
-        if(!Bundled||!CpuProtocol.UserSid(sid)||operation is not ("install" or "remove")||!Path.IsPathFullyQualified(Folder))return 2;
+        if(!Bundled||!CpuProtocol.UserSid(sid)||operation is not ("install" or "install-with-driver" or "remove")||!Path.IsPathFullyQualified(Folder))return 2;
         try {
             using var user=WindowsIdentity.GetCurrent();
             if(!new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator))return 3;
             using var manager=OpenSCManager(null,null,3);
             if(manager.IsInvalid)return 4;
             if(operation=="remove")return Remove(manager,sid);
-            if(!CpuReader.Installed||Directory.Exists(Folder))return 5;
+            bool configured=Matches(sid)&&File.Exists(Exe);
+            if(!configured&&Directory.Exists(Folder))return 5;
             using var payload=typeof(CpuService).Assembly.GetManifestResourceStream(Resource);
             if(payload==null||payload.Length<1000000)return 6;
+            int driver=PawnSetup.Ensure(operation=="install-with-driver",()=>CpuReader.Installed,PawnSetup.Install);
+            if(driver!=0&&!(driver==PawnSetup.Restart&&CpuReader.Installed))return driver;
+            if(configured)return driver;
             var permissions=new DirectorySecurity();
             permissions.SetSecurityDescriptorSddlForm("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)");
             var root=new DirectoryInfo(Folder);
@@ -105,7 +110,7 @@ internal static class CpuService {
                     var acl=new RawSecurityDescriptor($"D:(A;;0xF01FF;;;SY)(A;;0xF01FF;;;BA)(A;;LCRP;;;{sid})");
                     var bytes=new byte[acl.BinaryLength];acl.GetBinaryForm(bytes,0);
                     if(!SetServiceObjectSecurity(svc,4,bytes))return 10;
-                    complete=true;return 0;
+                    complete=true;return driver;
                 }finally{if(!complete)DeleteService(svc);}
             }finally {
                 if(!complete&&created){File.Delete(Exe);if(!root.EnumerateFileSystemInfos().Any())root.Delete();}

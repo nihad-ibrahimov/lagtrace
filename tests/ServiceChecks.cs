@@ -4,7 +4,38 @@ using System.Security.Principal;
 
 internal static class ServiceChecks {
     static void Expect(bool ok,string reason) {if(!ok)throw new Exception("CPU service: "+reason);}
+    static void SetupChecks() {
+        var clean=new CpuAccess(false,false,true,true);
+        Expect(clean.Setup&&!clean.Automatic&&clean.Prompt.Contains("PawnIO"),"fresh PC offers driver");
+        Expect(!(clean with {DriverBundled=false}).Setup,"missing payload");
+        var installed=clean with {Driver=true};
+        Expect(installed.Setup&&!installed.Prompt.Contains("PawnIO"),"driver is reused");
+        Expect((installed with {Service=true}).Automatic,"service ready");
+        Expect((clean with {Service=true}).Setup,"driver removed independently");
+        int calls=0;
+        bool present=false;
+        int Install(){calls++;present=true;return 0;}
+        Expect(PawnSetup.Ensure(false,()=>present,Install)==PawnSetup.Failed&&calls==0,"explicit permission required");
+        Expect(PawnSetup.Ensure(true,()=>present,Install)==0&&calls==1,"first install");
+        Expect(PawnSetup.Ensure(true,()=>present,Install)==0&&calls==1,"no duplicate install");
+        Expect(PawnSetup.Ensure(true,()=>false,()=>0)==PawnSetup.Failed,"installer returned without driver");
+        foreach(int code in new[]{PawnSetup.Restart,PawnSetup.Untrusted,PawnSetup.Failed}) {
+            Expect(PawnSetup.Ensure(true,()=>false,()=>code)==code&&CpuAccess.Result(code).Length>0,"report setup result "+code);
+        }
+        using var corrupt=new MemoryStream(new byte[]{1,2,3});
+        Expect(!PawnSetup.Valid(corrupt),"invalid payload rejected");
+        using var package=PawnSetup.Package();
+        if(package!=null) {
+            Expect(PawnSetup.Valid(package),"official embedded setup");
+            package.Position=0;
+            using var copy=new MemoryStream();
+            package.CopyTo(copy);copy.GetBuffer()[100]^=1;copy.Position=0;
+            Expect(!PawnSetup.Valid(copy),"modified installer rejected");
+        }
+        Console.WriteLine("CPU setup decisions, reboot and integrity passed. Installer present: "+(package!=null));
+    }
     public static async Task Run() {
+        SetupChecks();
         using var identity=WindowsIdentity.GetCurrent();
         Expect(CpuProtocol.UserSid(identity.User?.Value),"current account SID");
         foreach(var bad in new[]{"","S-1-5-18","S-1-1-0","S-1-5-32-544","S-1-5-21-1-2-3-1001 extra","../cpu"})

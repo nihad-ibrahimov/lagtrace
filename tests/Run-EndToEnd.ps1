@@ -26,6 +26,7 @@ try {
     dotnet build tests/Tests.csproj -c Release
     if($LASTEXITCODE -ne 0){throw 'Build failed'}
     Invoke-LagTraceCheck 'core' @()
+    Invoke-LagTraceCheck 'radeon-sim' @('--radeon-sim')
     Invoke-LagTraceCheck 'black-box' @('--black-box')
     Invoke-LagTraceCheck 'integration' @('--integration')
     $profileArgs=@('--profiles')

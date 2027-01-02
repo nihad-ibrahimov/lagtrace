@@ -9,7 +9,11 @@ internal record Release(Version Version,Uri Download,string Digest,long Bytes) {
     public const string Site="https://github.com/nihad-ibrahimov/lagtrace/releases";
     const string Latest="https://api.github.com/repos/nihad-ibrahimov/lagtrace/releases/latest";
     const long Max=256L*1024*1024;
-    public static readonly Version Current=new(typeof(Release).Assembly.GetName().Version!.ToString(3));
+    // Windows stores a trailing zero even when the release tag has three parts.
+    internal static Version Canonical(Version v)=>v.Revision==0?new(v.Major,v.Minor,v.Build):v;
+    public static readonly Version Current=Canonical(typeof(Release).Assembly.GetName().Version!);
+    internal static Version BinaryVersion(FileVersionInfo info)=>
+        Canonical(new Version(info.FileMajorPart,info.FileMinorPart,info.FileBuildPart,info.FilePrivatePart));
     static readonly Lazy<HttpClient> Client=new(()=>{
         var c=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false}){MaxResponseContentBufferSize=1024*1024};
         c.DefaultRequestHeaders.UserAgent.ParseAdd("LagTrace/"+Current);
@@ -20,8 +24,8 @@ internal record Release(Version Version,Uri Download,string Digest,long Bytes) {
         var root=doc.RootElement;
         if(root.GetProperty("draft").GetBoolean()||root.GetProperty("prerelease").GetBoolean())return null;
         var tag=root.GetProperty("tag_name").GetString();
-        if(tag==null||!tag.StartsWith('v')||!Version.TryParse(tag[1..],out var v)||v.Build<0||v.Revision>=0||
-            "v"+v!=tag||v<=current)return null;
+        if(tag==null||!tag.StartsWith('v')||!Version.TryParse(tag[1..],out var v)||v.Build<0||
+            "v"+Canonical(v)!=tag||v<=Canonical(current))return null;
         string expected=$"{Site}/download/{tag}/LagTrace.exe";
         foreach(var asset in root.GetProperty("assets").EnumerateArray()) {
             if(asset.GetProperty("name").GetString()!="LagTrace.exe")continue;
@@ -55,7 +59,7 @@ internal record Release(Version Version,Uri Download,string Digest,long Bytes) {
             using var stream=await result.EnsureSuccessStatusCode().Content.ReadAsStreamAsync(timeout.Token);
             await VerifyCopy(stream,destination,timeout.Token);
             var info=FileVersionInfo.GetVersionInfo(destination);
-            if(info.ProductName!="LagTrace"||new Version(info.FileMajorPart,info.FileMinorPart,info.FileBuildPart)!=Version)
+            if(info.ProductName!="LagTrace"||BinaryVersion(info)!=Version)
                 throw new InvalidDataException();
             return;
         }

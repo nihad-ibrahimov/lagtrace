@@ -1,11 +1,42 @@
 using LagTrace;
 using System.Diagnostics;
+using LibreHardwareMonitor.Hardware;
 
 internal static class DirectChecks {
     static void Check(bool value,string message) {
         if(!value)throw new Exception("Direct sensors: "+message);
     }
+    internal static ThermalSample RxSample(int second,double? edge=65,double? junction=82)=>
+        RadeonThermals.Map(new(second,CpuMHz:3740),[
+            (SensorType.Temperature,"GPU Core",edge),(SensorType.Temperature,"GPU Hot Spot",junction),
+            (SensorType.Temperature,"GPU Memory",96),(SensorType.Temperature,"GPU VR SoC",105),
+            (SensorType.Clock,"GPU Core",2460),(SensorType.Load,"GPU Core",91),
+            (SensorType.Fan,"GPU Fan",1410),(SensorType.Power,"GPU Package",173.5),
+            (SensorType.SmallData,"GPU Memory Total",12288),(SensorType.SmallData,"GPU Memory Used",6144)]);
     public static void Run() {
+        Check(RadeonThermals.Rank("AMD Radeon RX 6700 XT")>RadeonThermals.Rank("AMD Radeon(TM) Graphics"),"prefer RX over APU");
+        var rx=new CpuHeat(58,61).Apply(RxSample(0));
+        Check(rx is {Radeon:true,NativeHot:true,GpuC:65,GpuHot:82,Spread:17,GpuLoad:91,GpuW:173.5,GpuRpm:1410,
+            GpuMHz:2460,Vram:50,CpuC:58,GpuLimited:null}&&rx.Valid(1),"RX 6700 XT simulated sensor set");
+        double?[] temperatures=[null,double.NaN,double.NegativeInfinity,-5,0,1,56.2,75,90,150,151,double.PositiveInfinity];
+        foreach(var edge in temperatures)foreach(var hot in temperatures) {
+            var mapped=RxSample(0,edge,hot);
+            bool coreValid=edge is >0 and <=150;
+            bool hotValid=hot is >0 and <=150&&(!coreValid||hot>=edge);
+            Check(mapped.Valid(1)&&mapped.GpuC.HasValue==coreValid&&mapped.NativeHot==hotValid&&
+                mapped.GpuHot.HasValue==hotValid&&mapped.Spread.HasValue==(coreValid&&hotValid),
+                $"Radeon pair {edge}/{hot}");
+        }
+        Console.WriteLine("144 Radeon temperature combinations passed.");
+        Check(RadeonThermals.Map(new(0),[(SensorType.Temperature,"GPU Memory",77),(SensorType.Temperature,"GPU Core",60)])
+            is {GpuC:60,GpuHot:null,NativeHot:false,Spread:null},"VRAM is not a hotspot");
+        Check(RadeonThermals.Map(new(0),[(SensorType.Temperature,"GPU Junction",84),(SensorType.Fan,"GPU Fan",0)])
+            is {GpuC:null,GpuHot:84,Spread:null,GpuRpm:0},"junction only and idle fan");
+        Check(RadeonThermals.Map(new(0),[(SensorType.Temperature,"GPU Core",70),(SensorType.Temperature,"GPU Hot Spot",25),
+            (SensorType.Load,"GPU Core",200),(SensorType.Clock,"GPU Core",double.NaN),(SensorType.Power,"GPU Package",-1),
+            (SensorType.SmallData,"GPU Memory Total",12288),(SensorType.SmallData,"GPU Memory Used",14000)])
+            is {GpuHot:null,GpuLoad:null,GpuMHz:null,GpuW:null,Vram:null},"discard invalid Radeon sensors");
+        Console.WriteLine("Radeon simulated RX 6700 XT, hybrid selection, missing junction and invalid readings passed.");
         var heat=CpuHeat.Select([("CPU Package",67),("P-Core #1",61),("E-Core #4",72),("Core Max",95),
             ("Core Average",85),("P-Core #1 Distance to TjMax",93),("Core #7",double.NaN)]);
         Check(heat is {Package:67,Hottest:72},"current cores only");

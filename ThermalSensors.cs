@@ -14,6 +14,8 @@ internal sealed class ThermalSensors : IDisposable {
     bool memoryApi=true;
     readonly DriveThermals drives=new();
     NvidiaThermals? nvidia;
+    RadeonThermals? radeon;
+    bool checkedRadeon;
     long retryShared;
     [StructLayout(LayoutKind.Sequential)] struct ThreadValue {public nint Name; public Value Counter;}
     [DllImport("pdh")] static extern uint PdhGetFormattedCounterArrayW(nint counter,uint format,ref uint bytes,out uint count,nint data);
@@ -130,16 +132,25 @@ internal sealed class ThermalSensors : IDisposable {
             };
             s=ExtraGpu(s);
         }catch(Exception e) when(Missing(e)){}
+        if(gpu==0) {
+            if(!checkedRadeon) {
+                checkedRadeon=true;
+                radeon=RadeonThermals.Open();
+                if(radeon!=null)gpuName=radeon.Name;
+            }
+            if(radeon!=null)s=radeon.Read(s);
+        }
         long now=Environment.TickCount64;
         if(drives.Read(now) is int temp)s=s with {SsdC=temp,DirectSsd=true};
         if(!allowShared||now<retryShared)return s;
         try {
             using var map=MemoryMappedFile.OpenExisting(@"Global\HWiNFO_SENS_SM2",MemoryMappedFileRights.Read);
             using var view=map.CreateViewAccessor(0,0,MemoryMappedFileAccess.Read);
-            return Shared(view,s,gpu==0,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),gpuName,nvmeModels??=NvmeModels());
+            return Shared(view,s,gpu==0&&radeon==null,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),gpuName,nvmeModels??=NvmeModels());
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException){retryShared=now+10000;return s;}
     }
     public void Dispose() {
+        radeon?.Dispose();radeon=null;
         nvidia?.Dispose();nvidia=null;
         if(query!=0){PdhCloseQuery(query);query=0;}
         if(initialized) {
@@ -178,7 +189,7 @@ internal sealed class ThermalSensors : IDisposable {
             (group.Contains("nvme")||group.Contains("ssd")||group.Contains("nvm express"));
     }
     // HWiNFO SDK shared memory v2. Only original labels and current values, never historical maxima.
-    internal static ThermalSample Shared(MemoryMappedViewAccessor v,ThermalSample source,bool includeGpu,long now,string? nvName=null,string[]? models=null) {
+    internal static ThermalSample Shared(MemoryMappedViewAccessor v,ThermalSample source,bool includeGpu,long now,string? adapterName=null,string[]? models=null) {
         if(v.Capacity<44||v.ReadUInt32(0) is not (0x53695748 or 0x48576953)||v.ReadUInt32(4)!=2)return source;
         long stamp=v.ReadInt64(12);
         if(stamp<now-15||stamp>now+2)return source;
@@ -196,14 +207,14 @@ internal sealed class ThermalSensors : IDisposable {
         // On hybrid laptops GPU #0 may be the iGPU. Require exactly one matching device.
         static string Normalize(string model) {
             var clean=model.Trim().ToLowerInvariant().Replace("nvidia ","").Replace("geforce ","")
-                .Replace("®","").Replace("™","").Replace(" (dch)","").Trim();
+                .Replace("amd ","").Replace("®","").Replace("™","").Replace(" (dch)","").Trim();
             return string.Join(" ",clean.Split(' ',StringSplitOptions.RemoveEmptyEntries));
         }
-        var expected=Normalize(nvName??"");
+        var expected=Normalize(adapterName??"");
         bool Named(string g)=>expected.Length>0&&g.StartsWith("gpu [#")&&
             g.Split(':',2) is [_,var model]&&Normalize(model)==expected;
         string? matched=null;
-        if(!includeGpu&&nvName!=null) {
+        if(!includeGpu&&adapterName!=null) {
             var targets=groups.Where(Named).Select(g=>g.Split(']')[0]).Distinct().ToArray();
             if(targets.Length==1)matched=targets[0]+"]";
         }
@@ -216,15 +227,17 @@ internal sealed class ThermalSensors : IDisposable {
             if(index>=n||type is not (1 or 3 or 5 or 6 or 7 or 8))continue;
             string group=groups[index];
             bool cpu=group.StartsWith("cpu [#0]"),gpu=includeGpu&&group.StartsWith("gpu [#0]");
-            bool sameDevice=matched!=null&&group.StartsWith(matched)&&type==1;
+            bool matchingGroup=matched!=null&&group.StartsWith(matched);
+            bool sameDevice=matchingGroup&&type==1;
+            bool sameRadeon=matchingGroup&&source.Radeon;
             bool ssd=type==1&&disks[index];
-            if(!cpu&&!gpu&&!sameDevice&&!ssd&&type!=3)continue;
+            if(!cpu&&!gpu&&!sameDevice&&!sameRadeon&&!ssd&&type!=3)continue;
             string name=Label(offset+12),unit=Label(offset+268,16);
             double value=Math.Round(v.ReadDouble(offset+284),1);
             if(!double.IsFinite(value)||value<0)continue;
             if(type==3&&unit=="rpm"&&value<=60000) {
                 if(name is "cpu" or "cpu fan" or "cpu fan1")result=result with {CpuRpm=value};
-                if((gpu&&name.StartsWith("gpu fan")||includeGpu&&name=="gpu fan")&&result.GpuRpm==null)result=result with {GpuRpm=value};
+                if(((gpu||sameRadeon)&&name.StartsWith("gpu fan")||includeGpu&&name=="gpu fan")&&result.GpuRpm==null)result=result with {GpuRpm=value};
             }
             if(type==1&&unit.EndsWith('c')&&value is >0 and <=150) {
                 if(sameDevice&&name=="gpu temperature")pairedGpu=value;
@@ -245,17 +258,22 @@ internal sealed class ThermalSensors : IDisposable {
                 if(type==8&&name.Contains("thermal throttling")&&value is 0 or 1)
                     result=result with {CpuLimited=result.CpuLimited==true||value==1};
             }
-            if(gpu) {
+            if(gpu||sameRadeon) {
                 if(type==8&&name=="performance limit - power"&&value is 0 or 1)result=result with {GpuPowerCap=value==1};
-                if(type==1&&name=="gpu temperature"&&unit.EndsWith('c')&&value is >0 and <=150)result=result with {GpuC=value};
-                if(type==6&&name=="gpu clock"&&unit=="mhz"&&value is >0 and <=20000)result=result with {GpuMHz=value};
-                if(type==5&&name is "gpu power" or "gpu total board power"&&unit=="w"&&value<=3000)result=result with {GpuW=value};
-                if(type==7&&name=="gpu core load"&&unit=="%"&&value<=100)result=result with {GpuLoad=value};
+                if(gpu&&type==1&&name=="gpu temperature"&&unit.EndsWith('c')&&value is >0 and <=150)result=result with {GpuC=value};
+                if(source.GpuMHz==null&&type==6&&name=="gpu clock"&&unit=="mhz"&&value is >0 and <=20000)result=result with {GpuMHz=value};
+                if(source.GpuW==null&&type==5&&name is "gpu power" or "gpu total board power"&&unit=="w"&&value<=3000)result=result with {GpuW=value};
+                if(source.GpuLoad==null&&type==7&&name=="gpu core load"&&unit=="%"&&value<=100)result=result with {GpuLoad=value};
                 if(type==8&&name is "performance limit - thermal" or "gpu thermal throttling"&&value is 0 or 1)
                     result=result with {GpuLimited=result.GpuLimited==true||value==1};
             }
         }
+        // Reject an inverted shared pair before it can overwrite a valid direct reading.
+        if(result.SharedHot&&result.GpuHot<(includeGpu?result.GpuC:pairedGpu))
+            result=result with {GpuHot=null,SharedHot=false};
         if(result.SharedHot&&pairedGpu!=null)result=result with {GpuC=pairedGpu};
+        else if(result.SharedHot&&!includeGpu&&source.GpuC!=null)result=result with {GpuHot=null,SharedHot=false};
+        else if(source.GpuC==null&&source.GpuHot==null&&pairedGpu!=null)result=result with {GpuC=pairedGpu};
         return v.ReadInt64(12)==stamp?result:source;
     }
 }

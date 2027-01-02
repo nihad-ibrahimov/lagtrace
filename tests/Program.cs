@@ -51,6 +51,7 @@ if(args.Contains("--release-feed")) {
 if(args.Contains("--ssd")){foreach(var disk in await DiskReading.Scan(CancellationToken.None))Console.WriteLine(disk.Caption);return;}
 if(args is ["--direct-bench"]){await DirectChecks.Bench();return;}
 if(args is ["--service-live"]){await ServiceChecks.Live();return;}
+if(args is ["--cpu-ui"] or ["--radeon-ui"] or ["--radeon-sim"]){GameAutoChecks.ThermalUi(args[0]);return;}
 await ServiceChecks.Run();
 DirectChecks.Run();
 DriverChecks.Run();

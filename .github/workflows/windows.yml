@@ -21,10 +21,14 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Verify PresentMon binary
         run: ./prepare-presentmon.ps1
+      - name: Verify official PawnIO installer
+        run: ./prepare-pawnio.ps1
       - name: Build app and tests
         run: dotnet build tests/Tests.csproj -c Release
       - name: Check recorded and simulated scenarios
         run: dotnet run --project tests/Tests.csproj -c Release --no-build -- --features
+      - name: Check missing, inverted and recovered Radeon readings in Thermal
+        run: dotnet run --project tests/Tests.csproj -c Release --no-build -- --radeon-sim
       - name: Check Black Box recovery and process exits
         run: dotnet run --project tests/Tests.csproj -c Release --no-build -- --black-box
       - name: Check Smart Profiles and priority recovery

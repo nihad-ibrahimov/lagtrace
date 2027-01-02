@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
-    <Version>0.17.3</Version>
+    <Version>0.17.3.1</Version>
     <DefineConstants Condition="'$(PublishSingleFile)' == 'true'">$(DefineConstants);PORTABLE_BUILD</DefineConstants>
     <Authors>Nihad Ibrahimov</Authors>
     <Description>Investigate Windows app freezes with local performance replays.</Description>
@@ -27,6 +27,7 @@
     <EmbeddedResource Include="third_party/PresentMon/*.txt" LogicalName="LagTrace.PresentMon.%(Filename)%(Extension)"/>
     <EmbeddedResource Include="third_party/TraceEvent-LICENSE.txt"/>
     <EmbeddedResource Include="third_party/LibreHardwareMonitor-LICENSE.txt"/>
+    <EmbeddedResource Include="artifacts/pawn/PawnIO_setup.exe" LogicalName="LagTrace.PawnIO_setup.exe" Condition="Exists('artifacts/pawn/PawnIO_setup.exe')"/>
     <Resource Include="LagTrace.ico"/>
     <InternalsVisibleTo Include="Tests"/>
     <Compile Remove="cpu-service/**/*.cs"/>
@@ -35,6 +36,11 @@
     <Page Remove="tests/**/*.xaml"/>
   </ItemGroup>
   <Target Name="BuildCpuService" BeforeTargets="PrepareForBuild" Condition="'$(PublishSingleFile)' == 'true' and '$(MSBuildProjectName)' == 'LagTrace'">
+    <Error Condition="!Exists('artifacts/pawn/PawnIO_setup.exe')" Text="Run ./prepare-pawnio.ps1 before publishing."/>
+    <GetFileHash Files="artifacts/pawn/PawnIO_setup.exe" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="PawnHash"/>
+    </GetFileHash>
+    <Error Condition="'$(PawnHash)' != '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032'" Text="Unexpected PawnIO installer. Run ./prepare-pawnio.ps1."/>
     <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)/cpu-service/LagTraceCpu.csproj&quot; -c $(Configuration) --nologo" />
   </Target>
 </Project>

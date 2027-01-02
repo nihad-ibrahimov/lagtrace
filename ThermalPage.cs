@@ -82,7 +82,7 @@ public partial class MainWindow {
         var latest=sensorHistory[^1];
         var sources=new WrapPanel{Margin=new(0,0,0,9)};
         if(latest.SharedLive)sources.Children.Add(Bubble("HWiNFO linked",Slate));
-        if(latest.DirectPackage||latest.DirectCore||latest.NativeHot||latest.DirectSsd)sources.Children.Add(Bubble("Direct",Accent));
+        if(latest.DirectPackage||latest.DirectCore||latest.NativeHot||latest.DirectSsd||latest.Radeon&&latest.GpuC!=null)sources.Children.Add(Bubble("Direct",Accent));
         var label=Text($"   CPU max  {Metric(latest.CoreMax," °C")}      GPU hot spot  {Metric(latest.GpuHot," °C")}      SSD  {Metric(latest.SsdC," °C")}",13,Slate);
         label.ToolTip="SSD = warmest recognized solid-state drive. CPU max = hottest measured core.";
         sources.Children.Add(label);liveSensors.Children.Add(sources);
@@ -107,7 +107,7 @@ public partial class MainWindow {
                 false=>live?"No thermal limit":"No limit sampled",
                 null=>"Limit unknown"
             },limited==true?Alert:limited==false?Accent:Slate));
-            head.Children.Add(Text(gpu?"GPU":"CPU",17,color,true));box.Children.Add(head);
+            head.Children.Add(Text(gpu?(data[^1].Radeon?"GPU · Radeon":"GPU"):"CPU",17,color,true));box.Children.Add(head);
             var chart=new DockPanel{Margin=new(0,10,0,9)};
             var metric=new StackPanel{MinWidth=100};
             metric.Children.Add(Text((live?"Current":"Peak")+" temp",12,Slate));
@@ -126,7 +126,7 @@ public partial class MainWindow {
                 fields.Children.Add(cell);
             }
             Field(gpu?"Hot spot":"Hottest core",Metric(Value(Hot)," °C"));
-            fields.Children[0].SetValue(FrameworkElement.ToolTipProperty,gpu?(data[^1].SharedHot?"HWiNFO · GPU hot spot":data[^1].NativeHot?"NVIDIA · GPU hot spot":"GPU hot spot sensor"):
+            fields.Children[0].SetValue(FrameworkElement.ToolTipProperty,gpu?(data[^1].SharedHot?"HWiNFO · GPU hot spot":data[^1].NativeHot?(data[^1].Radeon?"AMD · GPU junction":"NVIDIA · GPU hot spot"):"GPU hot spot sensor"):
                 data[^1].DirectCore?"LibreHardwareMonitor · Hottest core":data[^1].CoreMax!=null?"HWiNFO · Core Max":"Hottest measured core");
             var busiest=live?data[^1]:data.MaxBy(s=>s.BusyCore);
             Field(gpu?"Hot spot Δ":busiest?.CoreIndex is int id?$"Thread {id}":"Top thread",gpu?Metric(Value(s=>s.Spread)," °C"):Metric(busiest?.BusyCore,"%"));
@@ -142,6 +142,7 @@ public partial class MainWindow {
             var powerFlags=data.Count(t=>PowerCap(t)==true);
             var cap=live?PowerCap(data[^1]):data.Any(t=>PowerCap(t)!=null)?powerFlags>0:(bool?)null;
             var status=cap==null?"Power cap  —":live?cap==true?"Power cap flagged":"No power cap":$"Power cap   {powerFlags} / {data.Count(t=>PowerCap(t)!=null)} samples";
+            if(gpu&&data[^1].Radeon)status=(live?"GPU load   ":"Peak GPU load   ")+Metric(Value(s=>s.GpuLoad),"%");
             if(gpu&&data[^1] is {VramMiB:double used,CapacityMiB:double total})
                 status+=$"   ·   {(live?used:data.Max(s=>s.VramMiB))/1024:0.#} / {total/1024:0.#} GiB";
             if(!gpu&&data[^1].Saver==true)status+="   ·   Energy saver";

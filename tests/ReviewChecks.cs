@@ -88,7 +88,7 @@ internal static class ReviewChecks {
             await release.Replace(target,stage,path=>second=Start(path),()=>false,default);
             Check(!first.HasExited&&second!=null,"replace active file");
             await Probe(second!);
-            Check(FileVersionInfo.GetVersionInfo(target).FileVersion==Release.Current+".0","new version");
+            Check(Release.BinaryVersion(FileVersionInfo.GetVersionInfo(target))==Release.Current,"new version");
             Check(File.Exists(target+".previous"),"old version");
             Console.WriteLine("PASS: swapped a running isolated EXE, started new package, checked version, worker and backup.");
         } finally {
@@ -106,6 +106,14 @@ internal static class ReviewChecks {
         string json=JsonSerializer.Serialize(new{tag_name="v0.18.0",prerelease=false,draft=false,assets=new[]{
             new{name="LagTrace.exe",browser_download_url=Release.Site+"/download/v0.18.0/LagTrace.exe",size=bytes.Length,digest="sha256:"+hash}}});
         var next=Release.Parse(json,version)!;
+        var fix=json.Replace("v0.18.0","v0.17.3.1");
+        var patch=new Version(0,17,3,1);
+        Check(Release.Parse(fix,new Version(0,17,3))?.Version==patch&&
+            Release.Parse(fix,patch)==null&&Release.Parse(fix,new Version(0,17,4))==null&&
+            Release.Parse(json,patch)?.Version==next.Version,"four-part update ordering");
+        Check(Release.Parse(fix.Replace("3.1","3.0"),version)==null&&
+            Release.Parse(fix.Replace("3.1","3.01"),version)==null&&
+            Release.Canonical(new Version(0,17,3,0))==new Version(0,17,3),"canonical version tags");
         Check(next.Version==new Version(0,18,0)&&Release.Parse(json,next.Version)==null&&Release.Parse(json,new Version(0,20,0))==null,"version guard");
         Check(Release.Parse(json.Replace("false","true"),version)==null,"preview guard");
         Check(!Release.TrustedRedirect(new("https://release-assets.githubusercontent.com.example.com/"))&&

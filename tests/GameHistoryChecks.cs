@@ -7,6 +7,7 @@ internal static class GameHistoryChecks {
         string path=Path.Combine(dir,"game-sessions");
         var data=GameData.ExampleReport(GameData.Example());
         var fallback=new GameData(true);fallback.SystemSample(0,54);
+        fallback.AddThermal(new CpuHeat(52,57).Apply(DirectChecks.RxSample(0)));
         var store=new GameHistory(dir);
         var start=DateTimeOffset.Now.AddDays(-2);
         MatchReport Sample(int i)=>new("Test "+i,i==24?fallback.Report():data,"",false,i%2==0?"CS2":"Other"){Started=start.AddMinutes(i*10)};
@@ -17,6 +18,12 @@ internal static class GameHistoryChecks {
         var loaded=new GameHistory(dir);loaded.Load();
         Check(loaded.Warning==""&&loaded.Keep&&loaded.Latest?.Label=="Test 24","load most recent");
         Check(loaded.Latest!.Result.Points[0].Cpu==54&&double.IsPositiveInfinity(loaded.Latest.Result.Threshold),"no FPS round trip");
+        Check(loaded.Latest.Result.Thermals.Single() is {CpuC:52,CoreMax:57,DirectPackage:true,DirectCore:true,
+            Radeon:true,GpuC:65,GpuHot:82,Spread:17,NativeHot:true},"direct CPU and Radeon history");
+        var csv=loaded.Latest.Result.Export().Take(2).Select(line=>line.Split(',')).ToArray();
+        foreach(var (key,expected) in new[]{("CpuTempC","52"),("HottestCoreC","57"),("GpuTempC","65"),
+            ("GpuHotspotC","82"),("GpuDeltaC","17")})
+            Check(csv[1][Array.IndexOf(csv[0],key)]==expected,"saved sensor CSV "+key);
         var previous=loaded.Previous(loaded.Latest);
         Check(previous?.Label=="Test 22"&&previous.Result.Export().SequenceEqual(data.Export()),"same game only and full CSV round trip");
         Check(previous!.Result.Thermals.Length==45&&previous.Result.Thermals.SequenceEqual(data.Thermals),"thermal samples persisted");
